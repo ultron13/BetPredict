@@ -255,7 +255,7 @@ for (const signedIn of [true, false]) {
     it('AI-E2E-10 an impossible odds window is a structured "cannot" with the closest result; the slip is unchanged', async () => {
       const before = JSON.stringify(ctx.slip)
       const out = await say(ctx, Q.impossible)
-      expect(ctx.memory.impossible).toMatchObject({ error: expect.stringMatching(/No 2-leg combination found with combined odds 500–1000; the closest was \d/), accumulator_unchanged: true })
+      expect(ctx.memory.impossible).toMatchObject({ error: expect.stringMatching(/No 2-selection combination found with combined odds 500–1000; the closest was \d/), accumulator_unchanged: true })
       expect(out.slip ?? null).toBeNull()
       expect(JSON.stringify(ctx.slip)).toBe(before)
     })

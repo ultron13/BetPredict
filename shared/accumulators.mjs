@@ -331,7 +331,7 @@ function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
     id: `${date}-${size}-${n}`,
     size,
     ticket: n,
-    label: n === 1 ? 'Strongest legs' : `Alternative selection ${n}`,
+    label: n === 1 ? 'Strongest selections' : `Alternative selection ${n}`,
     status: 'built',
     legs,
     combinedProb,
@@ -475,7 +475,7 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
         dup = legs.length === size ? built.find((t) => sameMatchSet(t.legs, legs)) : null
       }
       if (legs.length < size || dup) {
-        reason = `only ${matchesAvailable} qualifying matches, too few for more different tickets`
+        reason = `only ${matchesAvailable} qualifying matches, too few for more different accumulators`
         break
       }
       const overlapMax = Math.max(0, ...built.map((t) => overlap(t.legs, legs)))

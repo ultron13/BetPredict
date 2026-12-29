@@ -334,7 +334,7 @@ describe('calculate_accumulator (AI-TOOL-04)', () => {
     // The bookmaker price (1.95) is preferred to the model's fair 2.00: 1.95 × 1.82 = 3.549 → 3.55;
     // R100 × 3.549 = 354.90 (returns use the unrounded product).
     expect(out.calculation).toMatchObject({ combined_odds: 3.55, potential_return: '354.90' })
-    expect((await runTool('calculate_accumulator', {}, st)).error).toMatch(/^No legs/)
+    expect((await runTool('calculate_accumulator', {}, st)).error).toMatch(/^No selections/)
     await runTool('add_selection', { selection_id: ids[0] }, st)
     st.slip.stake = 10
     expect((await runTool('calculate_accumulator', {}, st)).calculation).toMatchObject({ combined_odds: 1.95, potential_return: '19.50' })

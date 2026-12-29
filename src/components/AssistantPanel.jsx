@@ -199,7 +199,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
   }
   const suggestions = [
     focus && `Summarise the predictions for ${focus.home} v ${focus.away}`,
-    slipApi && 'Build a 2-leg football accumulator and show its chance',
+    slipApi && 'Build a 2-selection football accumulator and show its chance',
     (slipApi?.slip.legs.length ?? 0) > 0 && 'Remove the weakest selection from my accumulator',
     'Where do the expert sources disagree today?',
     'Which source has the best track record, and over how many picks?',

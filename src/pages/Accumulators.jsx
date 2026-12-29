@@ -15,7 +15,7 @@ import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
 import { fmtDateShort, fmtDateTime, fmtKickoff, fmtInt, slateToday } from '../lib/format.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
-import { shortfallText } from '../lib/ticketText.js'
+import { storedText, shortfallText } from '../lib/ticketText.js'
 import { legStart, legDate } from '../lib/matches.js'
 import { legsAsShown } from '../lib/legsShown.js'
 import { SMALL_SAMPLE, ratePct } from '../lib/analytics.js'
@@ -53,7 +53,7 @@ export function selectionsText(acca, slateDate = null, slates = []) {
   const mixed = acca.legs.some((l) => l.date)
   const { legs } = legsAsShown(acca.legs, slates)
   return [
-    `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${slateDate ? ` · ${fmtDateShort(slateDate)}` : ''}${hasChance(acca) && acca.combinedProb != null ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
+    `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, number ${acca.ticket}` : ''}${slateDate ? ` · ${fmtDateShort(slateDate)}` : ''}${hasChance(acca) && acca.combinedProb != null ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
     ...legs.map((l, i) => `${i + 1}. ${mixed && (l.date ?? slateDate) ? `${fmtDateShort(l.date ?? slateDate)}: ` : ''}${l.home} v ${l.away}: ${l.market} — ${String(l.pick ?? '')}`),
     COPY_NOTE,
   ].join('\n')
@@ -147,7 +147,7 @@ export function aiPendingText(meta, timeZone, { slateDate, zone = slateZone() } 
   const clock = new Date(reset).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) })
   const dayEnd = slateDate ? Date.parse(zonedToUtc(addDays(slateDate, 1), '00:00', zone) ?? '') : NaN
   if (Number.isFinite(dayEnd) && reset >= dayEnd) {
-    return `No AI summary for this ticket: the free AI allowance ran out today and resets at ${clock} (midnight UTC), after this day's tickets stop being summarised.`
+    return `No AI summary for this accumulator: the free AI allowance ran out today and resets at ${clock} (midnight UTC), after this day's accumulators stop being summarised.`
   }
   return `The AI summary is waiting: today's free AI allowance is used up. It resets at ${clock} (midnight UTC), and the summary is written on the next run after that.`
 }
@@ -158,10 +158,10 @@ export function aiPendingText(meta, timeZone, { slateDate, zone = slateZone() } 
  */
 function noSummaryText(acca, slate, batch) {
   if (acca.legacy) return 'AI summary not shown: it was written from the retired placeholder model\'s numbers.'
-  if (acca.aiSkipped) return batch ? 'No AI summary for this ticket (mixed summaries are written for ticket 1 of the smallest sizes).' : 'No AI summary for this ticket (summaries are written for ticket 1 of each size).'
+  if (acca.aiSkipped) return batch ? 'No AI summary for this accumulator (mixed summaries are written for No. 1 of the smallest sizes).' : 'No AI summary for this accumulator (summaries are written for No. 1 of each size).'
   if (acca.aiPending) return aiPendingText(batch ? batch.ai : slate.accumulatorsMeta?.ai, undefined, { slateDate: slate.slateDate })
-  if (batch && !batch.ai) return 'This mixed ticket was posted before mixed tickets were summarised by the AI.'
-  if (slate.accumulatorsMeta?.provisional) return 'AI summary not written yet: it comes with the final tickets, posted at midnight (Johannesburg time).'
+  if (batch && !batch.ai) return 'This mixed accumulator was posted before mixed accumulators were summarised by the AI.'
+  if (slate.accumulatorsMeta?.provisional) return 'AI summary not written yet: it comes with the final accumulators, posted at midnight (Johannesburg time).'
   return 'No AI summary was generated for this accumulator.'
 }
 
@@ -177,7 +177,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
   const slip = useSlipContext()
   const hasModel = useMemo(() => hasModelOn(slates), [slates])
   const shown = useMemo(() => legsAsShown(acca.legs, slates), [acca.legs, slates])
-  const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
+  const ticketName = acca.ticket ? ` · no. ${acca.ticket}` : ''
   const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
   const chance = hasChance(acca)
   // Already tracked: a placed bet with exactly these selections.
@@ -196,11 +196,11 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
     go?.('/builder')
   }
   return (
-    <article className="acca" aria-label={`${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}`}>
+    <article className="acca" aria-label={`${acca.size}-selection accumulator${acca.ticket ? `, number ${acca.ticket}` : ''}`}>
       <header className="acca-head">
         <div>
-          <h2 className="acca-title">{acca.size}-selection accumulator{acca.ticket ? <span className="acca-ticket-no"> · Ticket {acca.ticket}</span> : null}</h2>
-          <p className="acca-sub">{acca.label ? `${acca.label} · ` : ''}{chance && acca.combinedProb != null ? `Estimated chance ${riskBand(acca.combinedProb)?.label ?? ''}` : 'Chance band not available'} · every leg must win</p>
+          <h2 className="acca-title">{acca.size}-selection accumulator{acca.ticket ? <span className="acca-ticket-no"> · No. {acca.ticket}</span> : null}</h2>
+          <p className="acca-sub">{acca.label ? `${storedText(acca.label)} · ` : ''}{chance && acca.combinedProb != null ? `Estimated chance ${riskBand(acca.combinedProb)?.label ?? ''}` : 'Chance band not available'} · every selection must win</p>
         </div>
         <div className="acca-status">
           <ResultBadge status={grade.status} />
@@ -211,23 +211,23 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
       {acca.legacy && (
         <p className="acca-legacy" role="note">
           Built with the retired placeholder model, whose probabilities were not real predictions. Its estimated chance, fair odds,
-          per-leg chances and AI summary are not shown; the selections and their results are kept as a record.
+          per-selection chances and AI summary are not shown; the selections and their results are kept as a record.
         </p>
       )}
       <dl className="acca-figures">
         <div><dt>Estimated chance</dt><dd className="num">{chance && acca.combinedProb != null ? chanceText(acca.combinedProb) : 'Not available'}</dd></div>
         <div><dt>Fair odds</dt><dd className="num">{chance && acca.fairOdds ? fmtOdds(acca.fairOdds) : 'Not available'}</dd></div>
-        <div><dt>Expert-backed legs</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
+        <div><dt>Expert-backed selections</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
         <div><dt>Expert and model agree</dt><dd className="num">{acca.legacy ? '—' : hasModel ? `${acca.agreeLegs} of ${acca.size}` : 'No model yet'}</dd></div>
       </dl>
       {!acca.legacy && (acca.unestimatedLegs ?? 0) > 0 && (
         <p className="acca-note-line muted">
-          {acca.unestimatedLegs} of {acca.size} legs are expert picks with no probability estimate, so the ticket&apos;s chance is not shown rather than guessed.
+          {acca.unestimatedLegs} of {acca.size} selections are expert picks with no probability estimate, so the accumulator&apos;s chance is not shown rather than guessed.
         </p>
       )}
       {shown.repeats > 0 && (
         <p className="acca-note-line muted" role="note">
-          {shown.repeats === 1 ? '1 match has' : `${shown.repeats} matches have`} more than one leg: two listings of one game were joined after the ticket was posted. Legs from the same match are linked, so they tend to win or lose together.
+          {shown.repeats === 1 ? '1 match has' : `${shown.repeats} matches have`} more than one selection: two listings of one game were joined after the accumulator was posted. Selections from the same match are linked, so they tend to win or lose together.
         </p>
       )}
       <SportMix sports={acca.sports} />
@@ -254,7 +254,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
         )}
         {slip && missing > 0 && (
           <span className="muted" id={`track-wait-${acca.size}-${acca.ticket ?? 1}`}>
-            {missing} of {acca.size} selections are not found yet on their day&apos;s predictions, so the ticket cannot be opened or tracked whole.
+            {missing} of {acca.size} selections are not found yet on their day&apos;s predictions, so the accumulator cannot be opened or tracked whole.
           </span>
         )}
         {slip && tracked && (
@@ -272,7 +272,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
           <thead>
             <tr>
               <th scope="col" className="ta-r">#</th><th scope="col">Match</th><th scope="col">Kick-off</th><th scope="col">Selection</th>
-              <th scope="col">Backed by</th><th scope="col" className="ta-r">Est. chance</th><th scope="col">Leg</th>
+              <th scope="col">Backed by</th><th scope="col" className="ta-r">Est. chance</th><th scope="col">Result</th>
             </tr>
           </thead>
           <tbody>
@@ -310,7 +310,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
 }
 
 /** @param {{ rows?: import('../hooks/useAppData.js').Stats['accumulators'] | null, sizes?: number[], unit?: string, missing?: string | null }} props `missing`: why there are no statistics */
-function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'legs', missing }) {
+function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'selections', missing }) {
   const sizes = all.filter((s) => rows?.[s])
   if (!sizes.length) return <p className="muted panel-pad">{missing ?? 'No accumulators have been graded in the 31-day window yet.'}</p>
   return (
@@ -318,8 +318,8 @@ function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'legs', missing }) 
       <table className="data-table">
         <thead>
           <tr>
-            <th scope="col">Size</th><th scope="col">Accumulator hit rate</th><th scope="col" className="ta-r">Tickets</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th>
-            <th scope="col" className="ta-r">Pending</th><th scope="col">Leg hit rate</th>
+            <th scope="col">Size</th><th scope="col">Accumulator hit rate</th><th scope="col" className="ta-r">Accumulators</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th>
+            <th scope="col" className="ta-r">Pending</th><th scope="col">Selection hit rate</th>
           </tr>
         </thead>
         <tbody>
@@ -365,11 +365,11 @@ function SizePicker({ accas, size, onPick }) {
   return (
     <div className="acca-size-groups" role="group" aria-label="Accumulator size">
       <div>
-        <p>Legs, and ticket 1's estimated chance</p>
+        <p>Selections, and the estimated chance of No. 1</p>
         <div className="segmented acca-sizes">{ACCA_SIZES.filter((s) => s < LONG_SHOT).map(button)}</div>
       </div>
       <div role="group" aria-labelledby="long-shots">
-        <p><strong id="long-shots">Long shots</strong> One losing leg loses the whole ticket</p>
+        <p><strong id="long-shots">Long shots</strong> One losing selection loses it all</p>
         <div className="segmented acca-sizes acca-sizes--long">{ACCA_SIZES.filter((s) => s >= LONG_SHOT).map(button)}</div>
       </div>
     </div>
@@ -391,7 +391,7 @@ function MixedBar({ batches, batch, setParams }) {
         </div>
       )}
       <p className="toolbar-note">
-        Mixed tickets over {batch.days.map(fmtDateShort).join(', ')}: batch {batch.batch} of {batches.length}, posted{' '}
+        Mixed accumulators over {batch.days.map(fmtDateShort).join(', ')}: batch {batch.batch} of {batches.length}, posted{' '}
         <time dateTime={batch.builtAt}>{fmtDateTime(batch.builtAt)}</time> from {batch.matches} games{batch.batch > 1 ? ` (${batch.newMatches} new since the last batch)` : ''}.
         Posted batches never change; a new batch is added when new predictions arrive.
       </p>
@@ -420,9 +420,9 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
   const current = acca?.ticket ?? 1
   // A link names one ticket: when it is not here, say so rather than show another as if it were it.
   const askedBatch = mixedView && params.get('batch') ? Number(params.get('batch')) : null
-  const missingTicket = acca?.status === 'built' && askedTicket && askedTicket !== current ? `Ticket ${askedTicket} is not here` : ''
+  const missingTicket = acca?.status === 'built' && askedTicket && askedTicket !== current ? `Accumulator No. ${askedTicket} is not here` : ''
   const missingBatch = askedBatch && batch && batch.batch !== askedBatch ? `Mixed batch ${askedBatch} is not here` : ''
-  const instead = missingBatch ? `batch ${batch?.batch}, ticket ${current}` : `ticket ${current}`
+  const instead = missingBatch ? `batch ${batch?.batch}, No. ${current}` : `No. ${current}`
   const perSize = mixedView ? MIXED_TICKETS_PER_SIZE : TICKETS_PER_SIZE
   const shortfall = (tickets[0]?.ticketsBuilt ?? perSize) < perSize ? tickets[0] : null
 
@@ -430,8 +430,8 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
   const reset = { size: null, ticket: null, view: null, batch: null }
   // Two choices, so two groups with one button on in each (review U15). Mixed tickets span three days: no day is on.
   const kinds = [
-    { view: null, label: 'Daily', on: !mixedView && !comboView, title: "Tickets from one day's matches", go: () => {} },
-    { view: 'mixed', label: <>Mixed <span className="muted">3 days</span></>, on: mixedView, title: "Tickets mixing today's, tomorrow's and the day after's games", go: () => { if (today) setDate?.(today) } },
+    { view: null, label: 'Daily', on: !mixedView && !comboView, title: "Accumulators from one day's matches", go: () => {} },
+    { view: 'mixed', label: <>Mixed <span className="muted">3 days</span></>, on: mixedView, title: "Accumulators mixing today's, tomorrow's and the day after's games", go: () => { if (today) setDate?.(today) } },
     { view: 'combos', label: 'Combos', on: comboView, title: "Three linked selections per match, from this season's results", go: () => { if (today && slate.slateDate > today) setDate?.(today) } },
   ]
   const daySwitch = today && setDate
@@ -452,7 +452,7 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
       <div className="page">
         {daySwitch}
         <MatchCombos key={slate.slateDate} slate={slate} today={today} go={go} asked={COMBO_MATCHES.includes(asked) ? { size: asked, ticket: askedTicket || 1 } : null} />
-        <Panel title="Combos track record" meta="Same-match combos graded from final scores over the last 31 days, by matches on the ticket." id="acca-record">
+        <Panel title="Combos track record" meta="Same-match combos graded from final scores over the last 31 days, by number of matches." id="acca-record">
           <TrackRecord missing={missing} rows={stats?.comboAccumulators} sizes={COMBO_MATCHES} unit="matches" />
         </Panel>
         <RgNotice go={go} />
@@ -465,8 +465,8 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
       <div className="page">
         {daySwitch}
         {mixedView ? (
-          <EmptyState title="No mixed tickets yet">
-            Mixed tickets are built when today and at least one of the next two days have predictions. A new batch is added as new predictions arrive.
+          <EmptyState title="No mixed accumulators yet">
+            Mixed accumulators are built when today and at least one of the next two days have predictions. A new batch is added as new predictions arrive.
           </EmptyState>
         ) : (
         <EmptyState title="No accumulators for this date">
@@ -490,35 +490,35 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
 
       {tickets.length > 1 && (
         <div className="toolbar acca-tickets-bar">
-          <span className="acca-ticket-label" aria-hidden="true">Ticket</span>
-          <div className="segmented acca-tickets" role="group" aria-label={`Tickets for ${size} selections`}>
+          <span className="acca-ticket-label" aria-hidden="true">No.</span>
+          <div className="segmented acca-tickets" role="group" aria-label={`Accumulators for ${size} selections`}>
             {tickets.map((t) => {
               const n = t.ticket ?? 1
               return (
                 <button
                   key={t.id}
                   type="button"
-                  aria-label={`Ticket ${n}`}
+                  aria-label={`Accumulator ${n}`}
                   aria-pressed={n === current}
                   className={n === current ? 'is-on' : ''}
-                  title={`${t.label ?? `Ticket ${n}`} · ${Object.keys(t.sports || {}).length || 1} sport${Object.keys(t.sports || {}).length === 1 ? '' : 's'}`}
+                  title={`${storedText(t.label) || `Accumulator ${n}`} · ${Object.keys(t.sports || {}).length || 1} sport${Object.keys(t.sports || {}).length === 1 ? '' : 's'}`}
                   onClick={() => setParams({ ticket: n === 1 ? null : String(n) })}
                 >
-                  <span className="acca-ticket-word">Ticket </span>{n}
+                  <span className="acca-ticket-word">No. </span>{n}
                 </button>
               )
             })}
           </div>
-          {shortfall && <p className="toolbar-note">{shortfall.ticketsBuilt} of {perSize} tickets: {shortfall.reason}.</p>}
+          {shortfall && <p className="toolbar-note">{shortfall.ticketsBuilt} of {perSize} accumulators: {storedText(shortfall.reason)}.</p>}
         </div>
       )}
-      {tickets.length === 1 && shortfall?.reason && <p className="toolbar-note">1 of {perSize} tickets: {shortfall.reason}.</p>}
+      {tickets.length === 1 && shortfall?.reason && <p className="toolbar-note">1 of {perSize} accumulators: {storedText(shortfall.reason)}.</p>}
 
       {(missingBatch || missingTicket) && <p className="toolbar-note" role="note">{missingBatch || missingTicket}. This is {instead}.</p>}
       {acca?.status === 'built' ? (
         <AccumulatorCard acca={acca} slate={slate} go={go} others={mixedView ? aheadSlates : null} batch={mixedView ? batch ?? null : null} />
       ) : (
-        <EmptyState title={`Not enough selections for ${size} legs`}>
+        <EmptyState title={`Not enough matches for ${size} selections`}>
           {shortfallText(acca?.qualifying, slate.slateDate, slateToday())}
         </EmptyState>
       )}
@@ -526,18 +526,18 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
       {!mixedView && !provisional && <TicketsPosted slate={slate} className="toolbar-note" />}
       {!mixedView && <NoticeSwitch kind="tickets" seen={slate.slateDate === today && !provisional && postedTickets(slate).count ? today : null} />}
 
-      <Panel title={mixedView ? 'Mixed track record' : 'Track record'} meta={`${mixedView ? 'Mixed tickets' : 'Daily accumulators'} graded from final scores over the last 31 days.`} id="acca-record">
+      <Panel title={mixedView ? 'Mixed track record' : 'Track record'} meta={`${mixedView ? 'Mixed accumulators' : 'Daily accumulators'} graded from final scores over the last 31 days.`} id="acca-record">
         <TrackRecord missing={missing} rows={mixedView ? stats?.mixedAccumulators : stats?.accumulators} />
       </Panel>
 
       <p className="acca-notice">
         <Info {...ICON} />
         <span>
-          How this works: each size has up to {TICKETS_PER_SIZE} different tickets, picked by fixed rules from the day's predictions, with one leg per match. Ticket 1
-          takes the strongest legs (expert and model agreement, then estimated probability); later tickets favour matches the earlier ones did not
-          use, and tickets mix sports when more than one sport has predictions. Only games a results source covers become legs, so every ticket can be graded. Legs without a probability estimate are real expert picks; a
-          ticket with any such leg shows no chance. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds
-          come from those estimates and are not bookmaker prices. <NumbersLink /> An accumulator loses if any leg loses, so more legs means a much lower chance. Past
+          How this works: each size has up to {TICKETS_PER_SIZE} different accumulators, picked by fixed rules from the day's predictions, with one selection per match. No. 1
+          takes the strongest selections (expert and model agreement, then estimated probability); later accumulators favour matches the earlier ones did not
+          use, and accumulators mix sports when more than one sport has predictions. Only games a results source covers become selections, so every accumulator can be graded. Selections without a probability estimate are real expert picks; an
+          accumulator with any such selection shows no chance. The AI writes the summary only. Estimated chance multiplies the selections' probabilities and assumes they are independent; fair odds
+          come from those estimates and are not bookmaker prices. <NumbersLink /> An accumulator loses if any selection loses, so more selections means a much lower chance. Past
           results do not predict future ones. 18+. <RgLink go={go}>Free, confidential help</RgLink>.
         </span>
       </p>

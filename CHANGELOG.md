@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- One word each: a bet is an *accumulator* (a *combo* on the Combos page) and its parts are *selections*. Pages, the assistant, share links, phone
+  notices and CSV files no longer mix in "ticket", "slip" and "leg"; accumulators of one size are numbered *No. 1*, *No. 2*. Old links still work.
 - The site opens in your device's light or dark theme until you choose one, and the menu has a *Theme* setting, on phones too. A browser that
   has been here before keeps the theme it had.
 - Plainer words: pages no longer speak of slates, providers, the settlement ledger or Redis.

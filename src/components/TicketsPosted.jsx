@@ -15,12 +15,12 @@ export function midnightText(timeZone = Intl.DateTimeFormat().resolvedOptions().
   if (!local || local === '00:00') return 'midnight'
   return `midnight ${(zone.split('/').pop() ?? zone).replace(/_/g, ' ')} time (${local} your time)`
 }
-const schedule = () => `New tickets are posted every day at ${midnightText()}.`
+const schedule = () => `New accumulators are posted every day at ${midnightText()}.`
 // Why the day's published tickets were rebuilt (accumulatorsMeta.rebuilt.reason).
 /** @type {Record<string, string>} */
 const REBUILT_REASON = {
-  excluded: 'a ticket held a match we took off the site',
-  invalid: 'a ticket held a match no longer listed, or one match twice',
+  excluded: 'an accumulator held a match we took off the site',
+  invalid: 'an accumulator held a match no longer listed, or one match twice',
 }
 
 /**
@@ -45,20 +45,20 @@ export default function TicketsPosted({ slate, className = 'dash-line' }) {
   if (count && slate?.accumulatorsMeta?.provisional) {
     return (
       <p className={className}><span>
-        {count} provisional ticket{count === 1 ? '' : 's'} from tomorrow's previews
-        {at ? <>, built <time dateTime={at}>{fmtDateTime(at)}</time></> : ''}. They change as new previews arrive. The final tickets are posted at {midnightText()}.
+        {count} provisional accumulator{count === 1 ? '' : 's'} from tomorrow's previews
+        {at ? <>, built <time dateTime={at}>{fmtDateTime(at)}</time></> : ''}. They change as new previews arrive. The final accumulators are posted at {midnightText()}.
       </span></p>
     )
   }
-  if (!count) return <p className={className}><span>No tickets posted for this date. {schedule()}</span></p>
+  if (!count) return <p className={className}><span>No accumulators posted for this date. {schedule()}</span></p>
   const r = slate?.accumulatorsMeta?.rebuilt
   const rebuilt = r && typeof r === 'object' ? { reason: str(/** @type {Record<string, unknown>} */ (r).reason), previousBuiltAt: str(/** @type {Record<string, unknown>} */ (r).previousBuiltAt) } : null
   return (
     <p className={className}><span>
-      {count} ticket{count === 1 ? '' : 's'} posted{' '}
+      {count} accumulator{count === 1 ? '' : 's'} posted{' '}
       {at ? <time dateTime={at}>{fmtDateTime(at)}</time> : 'with the daily update'}.{' '}
       {rebuilt?.previousBuiltAt && (
-        <>Rebuilt then: {(rebuilt.reason && REBUILT_REASON[rebuilt.reason]) || 'a published ticket was found to be wrong'} (first posted <time dateTime={rebuilt.previousBuiltAt}>{fmtDateTime(rebuilt.previousBuiltAt)}</time>).{' '}</>
+        <>Rebuilt then: {(rebuilt.reason && REBUILT_REASON[rebuilt.reason]) || 'a published accumulator was found to be wrong'} (first posted <time dateTime={rebuilt.previousBuiltAt}>{fmtDateTime(rebuilt.previousBuiltAt)}</time>).{' '}</>
       )}
       {schedule()}
     </span></p>

@@ -13,7 +13,7 @@ export const LEFT_OUT = [
   'The addresses and keys that let us send notices to your devices, which are secrets.',
   'Short-lived security records, such as sign-in attempt counters, which expire on their own.',
   'Server logs and daily backups, which are replaced over time.',
-  'What this browser keeps by itself, such as your theme and an unsaved slip.',
+  'What this browser keeps by itself, such as your theme and an unsaved accumulator.',
 ]
 
 /** @param {Record<string, unknown>} record its owner is the account the document is about */

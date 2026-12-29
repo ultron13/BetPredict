@@ -175,7 +175,7 @@ describe('a ticket\'s pending AI summary says why (live 2026-12-13: "Check back 
   })
   it('says no summary will come when the slate day ends before the reset (live: 13 Dec ends 22:00 UTC)', () => {
     expect(aiPendingText(meta, 'Africa/Johannesburg', { slateDate: '2026-12-13', zone: 'Africa/Johannesburg' }))
-      .toBe("No AI summary for this ticket: the free AI allowance ran out today and resets at 02:00 (midnight UTC), after this day's tickets stop being summarised.")
+      .toBe("No AI summary for this accumulator: the free AI allowance ran out today and resets at 02:00 (midnight UTC), after this day's accumulators stop being summarised.")
   })
   it('keeps the short note while a run is still writing', () => {
     expect(aiPendingText({ status: 'pending' })).toBe('The AI summary is still being written. Check back shortly.')

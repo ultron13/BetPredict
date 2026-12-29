@@ -552,7 +552,7 @@ export function slipSummary({ legs = [], stake = null, totalOdds = null } = {}) 
   }
   const repeats = multi.length - clashes.length
   if (repeats) {
-    const head = `${repeats} match${repeats > 1 ? 'es have' : ' has'} more than one leg. Legs from the same match are linked${total != null ? '' : ', so the combined odds overstate the real price'}`
+    const head = `${repeats} match${repeats > 1 ? 'es have' : ' has'} more than one selection. Selections from the same match are linked${total != null ? '' : ', so the combined odds overstate the real price'}`
     const allJoint = multi.filter((g) => !clashes.includes(g)).every((g) => groupChance(g) != null)
     warnings.push({
       code: 'same_match',
@@ -561,7 +561,7 @@ export function slipSummary({ legs = [], stake = null, totalOdds = null } = {}) 
         : `${head}, and without a goal model for ${repeats > 1 ? 'those matches' : 'that match'} there is no estimated chance.`,
     })
   }
-  if (legs.length && !complete) warnings.push({ code: 'unpriced', text: `${legs.length - priced} leg${legs.length - priced > 1 ? 's have' : ' has'} no price. ${multi.length ? 'A bookmaker gives linked legs one price together: enter it as Total odds, in the builder or the Bet tracker.' : "Enter your bookmaker's price to see combined odds."}` })
+  if (legs.length && !complete) warnings.push({ code: 'unpriced', text: `${legs.length - priced} selection${legs.length - priced > 1 ? 's have' : ' has'} no price. ${multi.length ? 'A bookmaker gives linked selections one price together: enter it as Total odds, in the builder or the Bet tracker.' : "Enter your bookmaker's price to see combined odds."}` })
   const fair = (/** @type {SlipLeg} */ l) => !isValidOdds(l.userOdds) && ['model-fair', 'estimate'].includes(l.oddsKind ?? '')
   const estimated = total != null ? 0 : legs.filter(fair).length
   // Only a bookmaker's price carries a margin, so fair prices are left out of it (B-1, 2026-12-22).
@@ -874,10 +874,10 @@ export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds,
   const [o, p] = [odds(), prob()]
   if (tier && logGap(p, tier.min, tier.max) > 0) {
     const way = p > tier.max ? 'more likely than' : 'less likely than'
-    return { legs: [], available, error: `No ${n}-leg combination has an estimated combined chance in the ${risk} band (${tier.label}); the nearest is ${pct(p)}, ${way} the band. ${p > tier.max ? 'More legs, or a more conservative level,' : 'Fewer legs, or a bolder level,'} would fit.` }
+    return { legs: [], available, error: `No ${n}-selection combination has an estimated combined chance in the ${risk} band (${tier.label}); the nearest is ${pct(p)}, ${way} the band. ${p > tier.max ? 'More selections, or a more conservative level,' : 'Fewer selections, or a bolder level,'} would fit.` }
   }
   if (logGap(o, minTotalOdds, maxTotalOdds) > 0) {
-    return { legs: [], available, error: `No ${n}-leg combination found with combined odds ${minTotalOdds ?? '…'}–${maxTotalOdds ?? '…'}${tier ? ` in the ${risk} band` : ''}; the closest was ${r2(o)}.` }
+    return { legs: [], available, error: `No ${n}-selection combination found with combined odds ${minTotalOdds ?? '…'}–${maxTotalOdds ?? '…'}${tier ? ` in the ${risk} band` : ''}; the closest was ${r2(o)}.` }
   }
   return { legs: picked, combinedProb: p, band: riskBand(p)?.label ?? null }
 }

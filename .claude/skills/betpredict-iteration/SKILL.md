@@ -31,7 +31,8 @@ marked `[x]`.
 4. **Implement** the smallest complete change. New files in `src/`, `server/` or `scripts/lib/`
    go in both `tsconfig.strict.json` and the list in `tests/scripts/strict-types.test.mjs`. No
    explicit `any` (a ratchet test bans it).
-   Text a visitor sees uses their words, not ours ("matches", not "slate"; "source", not "provider"):
+   Text a visitor sees uses their words, not ours ("matches", not "slate"; "source", not "provider";
+   "accumulator" and "selection", never "ticket", "slip" or "leg"):
    `tests/shared/wording.test.mjs` lists the banned ones.
 5. **Verify** with `betpredict-verify` (all of `npm run verify`, plus the affected e2e specs).
 6. **Record**, in the same commit:

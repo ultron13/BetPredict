@@ -258,7 +258,7 @@ describe('Builder page', () => {
     expect(screen.getByRole('status', { name: 'Loading the matches to pick from' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Saved accumulators' })).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 20))
-    expect(fetches).not.toHaveBeenCalled() // today's slate is loading already; the legs' days wait for it
+    expect(fetches).not.toHaveBeenCalled() // today's slate is loading already; the selections' days wait for it
   })
 
   it('does not offer a match that has kicked off, and says how many are hidden (live 2026-12-14)', async () => {
@@ -536,7 +536,7 @@ describe('Builder page', () => {
     expect(fig('Chance band')).toHaveTextContent(sum.riskBand)
     expect(fig('Chance the prices imply')).toHaveTextContent(`${(sum.impliedChance * 100).toPrecision(2)}%`)
     expect(fig('Typical bookmaker margin')).toHaveTextContent('about 5%')
-    expect(within(slip).getByText(/typical 5% on one leg, it is about 19% on four/)).toBeInTheDocument()
+    expect(within(slip).getByText(/typical 5% on one selection, it is about 19% on four/)).toBeInTheDocument()
     expect(slip).not.toHaveTextContent(/expected value|\bEV\b/i)
     // Half-typed input stays in the box but does not count as a price.
     fireEvent.change(prices[0], { target: { value: '' } })
@@ -685,7 +685,7 @@ describe('add to accumulator from a match', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open in builder' }))
     expect(go).toHaveBeenCalledWith('/builder')
     await waitFor(() => expect(api.slip.legs).toHaveLength(6))
-    expect(api.slip.name).toBe('BetPredict 6-selection · ticket 1')
+    expect(api.slip.name).toBe('BetPredict 6-selection · no. 1')
   })
   it('tracks a BetPredict accumulator as placed in one click, leaving the slip alone', async () => {
     const s = testSlate()
@@ -694,7 +694,7 @@ describe('add to accumulator from a match', () => {
     await waitFor(() => expect(api).toBeTruthy())
     await userEvent.click(screen.getByRole('button', { name: 'Track as placed' }))
     await waitFor(() => expect(api.saved).toHaveLength(1))
-    expect(api.saved[0]).toMatchObject({ name: 'BetPredict 6-selection · ticket 1 · Fri 4 Dec', stake: null, placedAt: expect.any(String) })
+    expect(api.saved[0]).toMatchObject({ name: 'BetPredict 6-selection · no. 1 · Fri 4 Dec', stake: null, placedAt: expect.any(String) })
     expect(api.saved[0].legs).toHaveLength(6)
     // Filed "From BetPredict", not "Your own" (live 2026-12-14), and kept so when stored.
     expect(api.saved[0].source).toBe('betpredict')
@@ -748,7 +748,7 @@ describe('assistant and the slip', () => {
     await waitFor(() => expect(api.slip.legs).toHaveLength(1))
 
     expect(screen.getByRole('button', { name: 'Remove the weakest selection from my accumulator' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Build a 2-leg football accumulator and show its chance' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Build a 2-selection football accumulator and show its chance' }))
     expect(await screen.findByText('Built a 2-leg totals accumulator.')).toBeInTheDocument()
     const body = JSON.parse(String(fetchFn.mock.calls[0][1].body))
     expect(body.slip.legs.map((l) => l.matchId)).toEqual(['m0'])
@@ -809,7 +809,7 @@ describe('B13 markets in the builder and the breakdown', () => {
       api.add(findSelection(s, `${D}|football|cs|Draw No Bet|Arsenal`))
     })
     expect(await screen.findByText('High uncertainty: one exact score among many.')).toBeInTheDocument()
-    expect(screen.getByText('A draw refunds this leg (it counts as 1.00).')).toBeInTheDocument()
+    expect(screen.getByText('A draw refunds this selection (it counts as 1.00).')).toBeInTheDocument()
     await waitFor(() => api.replace(`${D}|football|cs|Draw No Bet|Arsenal`, findSelection(s, `${D}|football|cs|Asian Handicap|Arsenal -0.75`)))
     expect(await screen.findByText('Quarter lines can half win or half lose.')).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Correct score (high uncertainty)' })).toBeInTheDocument()
@@ -866,6 +866,6 @@ describe('builder: legs no result source lists', () => {
     const slip = visible().getByRole('region', { name: 'Your accumulator' })
     expect(within(slip).queryByText(/No result source lists/)).toBeNull()
     await userEvent.click(visible().getByRole('button', { name: /^Add Burnley v Burnley Rovers: Total Goals Over 2\.5, odds/ }))
-    expect(within(slip).getByText(/No result source lists Burnley v Burnley Rovers, so this leg may never be graded/)).toBeInTheDocument()
+    expect(within(slip).getByText(/No result source lists Burnley v Burnley Rovers, so this selection may never be graded/)).toBeInTheDocument()
   })
 })

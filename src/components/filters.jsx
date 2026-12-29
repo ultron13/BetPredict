@@ -118,7 +118,7 @@ export function DaySwitch({ today, value, days = [], upcoming = [], onChange }) 
             aria-pressed={on}
             className={on ? 'is-on' : ''}
             disabled={!u}
-            title={u ? `${u.matches} matches, ${u.tickets} provisional tickets` : `No previews for ${i === 0 ? "tomorrow's" : `${fmtDateShort(d)}'s`} games yet`}
+            title={u ? `${u.matches} matches, ${u.tickets} provisional accumulators` : `No previews for ${i === 0 ? "tomorrow's" : `${fmtDateShort(d)}'s`} games yet`}
             onClick={() => onChange(d)}
           >
             {i === 0 ? 'Tomorrow' : name} <span className="muted">{i === 0 ? fmtDateShort(d) : date.join(' ')}</span>{' '}

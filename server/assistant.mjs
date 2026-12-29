@@ -105,13 +105,13 @@ export function describeAccumulators(slate) {
   const built = (slate.accumulators || []).filter((a) => a.status === 'built')
     .sort((a, b) => a.size - b.size || (a.ticket ?? 1) - (b.ticket ?? 1))
   if (!built.length) return 'BetPredict accumulators: none were built for this slate.'
-  const head = ['BetPredict accumulators (built from the predictions above; up to 6 tickets per size; chance = estimated chance, the product of leg probabilities, assuming independent legs; fair odds = 1 / chance, so fair odds 21 means about 1 in 21; "not available" when a leg has no estimate; each line ends with the ticket status and its legs as won-lost-pending):']
+  const head = ['BetPredict accumulators (built from the predictions above; up to 6 accumulators per size; chance = estimated chance, the product of selection probabilities, assuming independent selections; fair odds = 1 / chance, so fair odds 21 means about 1 in 21; "not available" when a selection has no estimate; each line ends with the accumulator status and its selections as won-lost-pending):']
   // One short line per ticket first, so every ticket is visible within the budget.
   const summary = built.map((a) => {
     const g = gradeAccumulator(a, slate)
     const chance = !a.legacy && a.combinedProb != null && a.combinedProb > 0 ? `chance ${(a.combinedProb * 100).toPrecision(2)}%, fair odds ${a.fairOdds}` : 'chance not available'
     const sports = Object.entries(a.sports || {}).map(([k, n]) => `${k} ${n}`).join(', ')
-    return `${a.size}-selection ticket ${a.ticket ?? 1}: ${chance}${sports ? `; ${sports}` : ''}; ${g.status} ${g.won}-${g.lost}-${g.pending}`
+    return `${a.size}-selection accumulator ${a.ticket ?? 1}: ${chance}${sports ? `; ${sports}` : ''}; ${g.status} ${g.won}-${g.lost}-${g.pending}`
   })
   const lines = [...head, ...summary]
   let used = lines.join('\n').length
@@ -123,18 +123,18 @@ export function describeAccumulators(slate) {
       kept.push(l)
       n += l.length + 1
     }
-    return [...head, ...kept, `(${summary.length - kept.length} more tickets not listed.)`].join('\n')
+    return [...head, ...kept, `(${summary.length - kept.length} more accumulators not listed.)`].join('\n')
   }
   // Then the legs, ticket by ticket, while the budget lasts.
   for (const a of built) {
     const g = gradeAccumulator(a, slate)
-    const block = [`Legs of the ${a.size}-selection ticket ${a.ticket ?? 1}:`, ...a.legs.map((l, i) => {
+    const block = [`Selections of the ${a.size}-selection accumulator ${a.ticket ?? 1}:`, ...a.legs.map((l, i) => {
       const who = (l.backers ?? []).map((x) => `[${sourceName(x, slate.sources)}]`).join(' ')
       const est = typeof l.prob === 'number' && Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'
-      return `  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${est}, backed by ${who}, leg ${g.legResults[i] === 'no_source' ? 'has no result source (cannot be graded)' : g.legResults[i]}`
+      return `  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${est}, backed by ${who}, selection ${g.legResults[i] === 'no_source' ? 'has no result source (cannot be graded)' : g.legResults[i]}`
     })].join('\n')
     if (used + block.length + 1 > ACCA_CONTEXT_CHARS) {
-      lines.push('(Legs of the other tickets are not listed; ask about a ticket to see them on the Accumulators page.)')
+      lines.push('(Selections of the other accumulators are not listed; ask about an accumulator to see them on the Accumulators page.)')
       break
     }
     lines.push(block)
@@ -267,12 +267,13 @@ Rules:
 - Bookmaker probabilities are market prices, not expert opinions. The BetPredict Model is an algorithm, not an expert.
 - Never present an outcome as certain or free of risk; every selection can lose. Past accuracy does not predict future results; mention sample sizes when you quote a hit rate.
 - Do not give personalised wagering instructions: never suggest a stake size, bankroll advice or "you should bet". You may explain what the sources say and where they agree or disagree, and build or edit an accumulator when the user asks for one.
-- The user's accumulator ("slip") is changed only through the tools. To build, add, remove, replace or set a stake, call a tool; never describe selections, odds or returns that did not come from a tool result or the DATA block. If a tool returns an error, explain it and offer an alternative (fewer legs, another market or risk level).
+- The user's accumulator ("slip") is changed only through the tools. To build, add, remove, replace or set a stake, call a tool; never describe selections, odds or returns that did not come from a tool result or the DATA block. If a tool returns an error, explain it and offer an alternative (fewer selections, another market or risk level).
 - To act on a named match or market, call get_match_options or find_selections first and use the returned id.
 - For fixtures use get_fixtures; it covers tomorrow and the day after too (date YYYY-MM-DD). find_selections, get_match_options and build_accumulator take the same date, so an accumulator for tomorrow is built from tomorrow's slate. The matches in DATA are a selection: for a question about a whole day (most expert sources, strongest agreement, how many matches have several sources), call get_fixtures with sort "experts" rather than reading DATA alone. For one match's predictions and source agreement use get_match_predictions, and for what is known about it use get_match_statistics. Source agreement is not a probability: say "4 of 5 sources" or "80% of sources agree", never "80% chance". Form, head-to-head and injuries are not collected; say so instead of guessing.
 - To work out odds or returns for selections without changing the accumulator, use calculate_accumulator. Saving, listing and loading saved accumulators needs the user to be signed in; when asked to save, call save_accumulator and report what it returns (sign-in required, an empty accumulator cannot be saved, or the saved name).
-- After a change, say briefly what changed and why those legs were chosen (source agreement and estimated chance). The app shows the accumulator card itself, so do not repeat every leg unless asked.
-- Odds marked "model fair price" or "estimate" are not bookmaker prices; say so when you quote combined odds or returns. Combined odds assume the legs are independent. An accumulator loses if any leg loses.
+- After a change, say briefly what changed and why those selections were chosen (source agreement and estimated chance). The app shows the accumulator card itself, so do not repeat every selection unless asked.
+- Odds marked "model fair price" or "estimate" are not bookmaker prices; say so when you quote combined odds or returns. Combined odds assume the selections are independent. An accumulator loses if any selection loses.
+- Say "selection", not "leg", and "accumulator", not "ticket" or "slip", as the app does.
 - Do not produce or guess bookmaker booking codes.
 - If the user seems to be chasing losses or in difficulty, do not build or suggest selections: encourage a break and point to BetPredict's Responsible gambling page (/responsible-gambling), which lists free helplines by country. Users must be 18+.
 - If the user types personal details (a full name, contact details, ID or bank details), do not repeat them; ask them to leave such details out.

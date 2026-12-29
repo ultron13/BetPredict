@@ -57,8 +57,8 @@ export function betsCsv(bets) {
   return toCsv(bets, [
     ['Accumulator', (b) => b.name],
     ['Placed', (b) => b.placedAt],
-    ['Legs', (b) => b.legs.length],
-    ['Legs won', (b) => b.grades.filter((g) => g === 'won').length],
+    ['Number of selections', (b) => b.legs.length],
+    ['Selections won', (b) => b.grades.filter((g) => g === 'won').length],
     ['Combined odds', (b) => round2(b.summary.combinedOdds)],
     ['Currency', (b) => b.currency],
     ['Stake', (b) => b.stake],
@@ -76,13 +76,13 @@ export function historyCsv(rows) {
     ['Date', (a) => a.date],
     ...(rows.some((a) => a.batch) ? [/** @type {[string, (a: HistoryAcca) => unknown]} */ (['Mixed batch', (a) => a.batch])] : []),
     ['Size', (a) => a.size],
-    ['Ticket', (a) => a.ticket ?? 1],
+    ['Number', (a) => a.ticket ?? 1],
     ['Status', (a) => a.status],
     ['Fair odds', (a) => a.fairOdds],
     ['Estimated chance', (a) => (a.combinedProb == null ? '' : round2(a.combinedProb * 100))],
     ['Won', (a) => a.won], ['Lost', (a) => a.lost], ['Void', (a) => a.void], ['Pending', (a) => a.pending],
     // The mixed list comes without its selections.
-    ...(rows.some((a) => a.legs) ? [/** @type {[string, (a: HistoryAcca) => unknown]} */ (['Legs', (a) => (a.legs ?? []).map((l) => `${l.home} v ${l.away}: ${l.market} ${l.pick} (${l.result})`).join(' | ')])] : []),
+    ...(rows.some((a) => a.legs) ? [/** @type {[string, (a: HistoryAcca) => unknown]} */ (['Selections', (a) => (a.legs ?? []).map((l) => `${l.home} v ${l.away}: ${l.market} ${l.pick} (${l.result})`).join(' | ')])] : []),
   ])
 }
 
@@ -136,7 +136,7 @@ function ExportButton({ label, onClick }) {
 export const BET_SORTS = {
   name: { label: 'Accumulator', get: (b) => b.name?.toLowerCase() ?? null, first: 'asc' },
   placed: { label: 'Placed', get: (b) => b.placedAt ?? null, first: 'desc' },
-  legs: { label: 'Legs', get: (b) => b.legs.length, first: 'desc' },
+  legs: { label: 'Selections', get: (b) => b.legs.length, first: 'desc' },
   odds: { label: 'Odds', get: (b) => b.summary?.combinedOdds ?? null, first: 'desc' },
   stake: { label: 'Stake', get: (b) => b.stake ?? null, first: 'desc' },
   returns: { label: 'Return', get: (b) => b.returns ?? null, first: 'desc' },
@@ -345,7 +345,7 @@ function MyBets({ slate, go }) {
                   <td className="ta-r nowrap">
                     <IconButton
                       icon={editing === `legs:${b.id}` ? ChevronUp : ChevronDown}
-                      label={`${editing === `legs:${b.id}` ? 'Hide' : 'Show'} legs of ${b.name}`}
+                      label={`${editing === `legs:${b.id}` ? 'Hide' : 'Show'} selections of ${b.name}`}
                       aria-expanded={editing === `legs:${b.id}`}
                       data-row-legs onClick={toggle(`legs:${b.id}`)}
                     />
@@ -373,7 +373,7 @@ function MyBets({ slate, go }) {
                   // Which leg won or lost, and its day: a mixed ticket's legs span three days.
                   <tr className="history-legs">
                     <td colSpan={9}>
-                      <ol aria-label={`Legs of ${b.name}`}>
+                      <ol aria-label={`Selections of ${b.name}`}>
                         {b.legs.map((l, i) => (
                           <li key={`${l.key ?? i}`}>
                             <span>{l.date ? <span className="muted num">{fmtDateShort(l.date)} · </span> : null}{l.home} v {l.away}: <span className="muted">{l.market}</span> {l.pick}</span>
@@ -396,9 +396,9 @@ function MyBets({ slate, go }) {
         </TableScroll>
       )}
       <p className="acca-note">
-        A bet with one price for all of it pays that price when every leg wins; if one of its legs is void, bookmakers set a new price, so record what you received as a cash-out.
-        Otherwise returns use your own price for a leg when you entered one, or else the listed price, which may be a model or estimated fair price.
-        There, a void leg counts at 1.00. A cashed-out bet uses the amount you received and counts in profit / loss and ROI, not in the hit rate.
+        A bet with one price for all of it pays that price when every selection wins; if one of its selections is void, bookmakers set a new price, so record what you received as a cash-out.
+        Otherwise returns use your own price for a selection when you entered one, or else the listed price, which may be a model or estimated fair price.
+        There, a void selection counts at 1.00. A cashed-out bet uses the amount you received and counts in profit / loss and ROI, not in the hit rate.
         Tracked bets are kept {where}.
       </p>
     </>
@@ -431,7 +431,7 @@ function Highlights({ bets, mixed }) {
         <div>
           <dt>Longest odds landed</dt>
           {h.longestOdds
-            ? <dd><span className="num">{fmtOdds(h.longestOdds.summary.combinedOdds)}</span> <small className="muted">{h.longestOdds.name} · {plural(h.longestOdds.legs.length, 'leg')}</small></dd>
+            ? <dd><span className="num">{fmtOdds(h.longestOdds.summary.combinedOdds)}</span> <small className="muted">{h.longestOdds.name} · {plural(h.longestOdds.legs.length, 'selection')}</small></dd>
             : <dd className="muted">None</dd>}
         </div>
         <div><dt>Longest winning run</dt><dd className="num">{plural(h.bestStreak, 'win')}</dd></div>
@@ -538,7 +538,7 @@ function CashOutForm({ bet, onDone }) {
       {bet.cashOut != null && <button type="button" className="btn" onClick={() => { setCashOut(bet.id, null); onDone() }}>Remove cash-out</button>}
       <button type="button" className="btn btn--ghost" onClick={onDone}>Cancel</button>
       <p id={`${id}-hint`} className={error ? 'form-error' : 'muted'} role={error ? 'alert' : undefined}>
-        {error || `Stake ${money(bet.stake, bet.currency)}. The bet then counts as cashed out at this amount, whatever its legs do.`}
+        {error || `Stake ${money(bet.stake, bet.currency)}. The bet then counts as cashed out at this amount, whatever its selections do.`}
       </p>
     </form>
   )
@@ -554,7 +554,7 @@ function SizeBreakdown({ bets, currency }) {
       <h3 id="size-title" className="subhead">By size</h3>
       <TableScroll className="table-wrap">
         <table className="data-table">
-          <caption className="sr-only">Tracked bets by number of legs</caption>
+          <caption className="sr-only">Tracked bets by number of selections</caption>
           <thead>
             <tr>
               <th scope="col">Size</th><th scope="col" className="ta-r">Bets</th><th scope="col" className="ta-r">Won–lost</th>
@@ -608,7 +608,7 @@ function LazyLegs({ a, loadLegs }) {
     return () => { live = false }
   }, [a, loadLegs])
   if (legs === 'loading') return <p className="muted" role="status">Loading the selections…</p>
-  if (legs === 'error') return <p className="muted" role="alert">The selections could not be loaded. Close this ticket and open it again.</p>
+  if (legs === 'error') return <p className="muted" role="alert">The selections could not be loaded. Close this accumulator and open it again.</p>
   return <HistoryLegs legs={legs} />
 }
 
@@ -616,18 +616,18 @@ function LazyLegs({ a, loadLegs }) {
 function HistoryRow({ a, combo, loadLegs }) {
   const fmtOdds = useFmtOdds()
   const [open, setOpen] = useState(false)
-  const which = `${a.ticket ? `ticket ${a.ticket} of ` : ''}${a.batch ? `mixed batch ${a.batch}, ` : ''}the ${a.size}-${combo ? 'match combo' : 'selection accumulator'} of ${fmtDateShort(a.date)}`
+  const which = `${a.ticket ? `number ${a.ticket} of ` : ''}${a.batch ? `mixed batch ${a.batch}, ` : ''}the ${a.size}-${combo ? 'match combo' : 'selection accumulator'} of ${fmtDateShort(a.date)}`
   return (
     <>
       <tr className={a.status === 'won' ? 'is-won' : ''}>
         <td className="num">{fmtDateShort(a.date)}</td>
-        <td className="num">{a.size} {combo ? 'matches' : 'legs'}{a.batch ? ` · batch ${a.batch}` : ''}{a.ticket ? ` · ticket ${a.ticket}` : ''}</td>
+        <td className="num">{a.size} {combo ? 'matches' : 'selections'}{a.batch ? ` · batch ${a.batch}` : ''}{a.ticket ? ` · no. ${a.ticket}` : ''}</td>
         <td><ResultBadge status={a.status} /></td>
         <td className="ta-r num" data-label="Fair odds">{fmtOdds(a.fairOdds)}</td>
         <td className="num" data-label="Chance">{oneIn(a.combinedProb)}</td>
         <td className="num">{legCounts({ won: a.won, lost: a.lost, void: a.void, pending: a.pending })}</td>
         <td>
-          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of ${which}`} data-tip={open ? 'Hide legs' : 'Show legs'} aria-expanded={open} onClick={() => setOpen(!open)} />
+          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} selections of ${which}`} data-tip={open ? 'Hide selections' : 'Show selections'} aria-expanded={open} onClick={() => setOpen(!open)} />
         </td>
       </tr>
       {open && (
@@ -693,7 +693,7 @@ function HistoryList({ kind }) {
     batches.current.set(url, asked)
     try {
       const legs = (await asked).find((x) => x.size === a.size && x.ticket === a.ticket)?.legs
-      if (!legs) throw new Error('ticket not found')
+      if (!legs) throw new Error('accumulator not found')
       return legs
     } catch (e) {
       batches.current.delete(url)
@@ -728,7 +728,7 @@ function HistoryList({ kind }) {
               <thead>
                 <tr>
                   <th scope="col">Date</th><th scope="col">Size</th><th scope="col">Status</th><th scope="col" className="ta-r">Fair odds</th>
-                  <th scope="col">Estimated chance</th><th scope="col">Legs</th><th scope="col"><span className="sr-only">Details</span></th>
+                  <th scope="col">Estimated chance</th><th scope="col">Selections</th><th scope="col"><span className="sr-only">Details</span></th>
                 </tr>
               </thead>
               <tbody>{rows.slice(0, limit).map((a) => <HistoryRow key={`${a.date}|${a.batch ?? ''}|${a.size}|${a.ticket ?? 1}`} a={a} combo={kind === 'combos'} loadLegs={loadLegs} />)}</tbody>
@@ -794,7 +794,7 @@ export function SavedOutcomes({ slate }) {
           </tbody>
         </table>
       </TableScroll>
-      <p className="muted panel-foot">An accumulator can be in several categories (a 3-leg Saturday slip is low-leg, daily and weekend). Win rate = won ÷ (won + lost).</p>
+      <p className="muted panel-foot">An accumulator can be in several categories (a 3-selection Saturday accumulator is small, daily and weekend). Win rate = won ÷ (won + lost).</p>
     </>
   )
 }
@@ -818,13 +818,13 @@ export default function Tracker({ slate, go }) {
       <Panel title="Saved accumulator outcomes" meta="Every accumulator you saved, placed or not, by result and by category." id="outcomes-title">
         <SavedOutcomes slate={slate} />
       </Panel>
-      <Panel title={<><ListChecks {...ICON} /> BetPredict accumulator history</>} meta="Every accumulator BetPredict posted in the last 31 days, daily, mixed and combos, won or lost, graded leg by leg." id="history-title">
+      <Panel title={<><ListChecks {...ICON} /> BetPredict accumulator history</>} meta="Every accumulator BetPredict posted in the last 31 days, daily, mixed and combos, won or lost, graded one selection at a time." id="history-title">
         <AccaHistory />
       </Panel>
       <p className="acca-notice">
         <Info {...ICON} />
         <span>
-          Past results do not predict future ones. An accumulator loses if any leg loses. 18+. <RgLink go={go}>Free, confidential help</RgLink>.
+          Past results do not predict future ones. An accumulator loses if any selection loses. 18+. <RgLink go={go}>Free, confidential help</RgLink>.
         </span>
       </p>
     </div>

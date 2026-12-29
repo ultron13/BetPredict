@@ -190,7 +190,7 @@ describe('streamed answers', () => {
     stubFetch(async () => s.res)
     render(<WithSlip />)
     const before = JSON.stringify(api.slip)
-    await userEvent.type(screen.getByLabelText('Ask the assistant'), 'Build a 3-leg acca{Enter}')
+    await userEvent.type(screen.getByLabelText('Ask the assistant'), 'Build a 3-selection acca{Enter}')
     s.push('event: step\ndata: {"tool":"build_accumulator","ok":true}\n\nevent: delta\ndata: {"round":1,"text":"Here is"}\n\n')
     await screen.findByRole('list', { name: 'Steps so far' })
     s.push('event: error\ndata: {"error":"assistant_unavailable"}\n\n')

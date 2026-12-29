@@ -17,34 +17,34 @@ test('E2E-08 accumulators: sizes 2 to 30 with 6 by default; tickets switch; a si
   const sizes = page.getByRole('group', { name: 'Accumulator size' })
   await expect(sizes.getByRole('button')).toHaveText(SIZES.map((s) => new RegExp(`^${s} (1 in |—)`)))
   await expect(sizes.getByRole('button', { name: /^6 selections/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('heading', { level: 2, name: /^6-selection accumulator · Ticket 1$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: /^6-selection accumulator · No\. 1$/ })).toBeVisible()
 
   // Six tickets for 6 selections; ticket 3 is a different ticket of the same size.
-  const tickets = page.getByRole('group', { name: 'Tickets for 6 selections' })
+  const tickets = page.getByRole('group', { name: 'Accumulators for 6 selections' })
   await expect(tickets.getByRole('button')).toHaveCount(6)
   const legsOf = async () => page.getByRole('table', { name: /Selections in the 6-selection accumulator/ }).getByRole('row').allTextContents()
   const first = await legsOf()
-  await tickets.getByRole('button', { name: 'Ticket 3' }).click()
+  await tickets.getByRole('button', { name: 'Accumulator 3' }).click()
   await expect(page).toHaveURL(/[?&]ticket=3/)
-  await expect(tickets.getByRole('button', { name: 'Ticket 3' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('article', { name: '6-selection accumulator, ticket 3' })).toBeVisible()
+  await expect(tickets.getByRole('button', { name: 'Accumulator 3' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('article', { name: '6-selection accumulator, number 3' })).toBeVisible()
   expect(await legsOf()).not.toEqual(first)
 
   // Another size starts again at ticket 1.
   await sizes.getByRole('button', { name: /^4 selections/ }).click()
   await expect(page).toHaveURL(/[?&]size=4/)
   await expect(page).not.toHaveURL(/ticket=/)
-  await expect(page.getByRole('article', { name: '4-selection accumulator, ticket 1' })).toBeVisible()
+  await expect(page.getByRole('article', { name: '4-selection accumulator, number 1' })).toBeVisible()
   await expect(page.getByRole('table', { name: /Selections in the 4-selection accumulator/ }).locator('tbody tr')).toHaveCount(4)
 
   // 30 selections: the slate has 7 matches, so no ticket, and the page says why.
   await sizes.getByRole('button', { name: /^30 selections/ }).click()
-  await expect(page.getByText('Not enough selections for 30 legs', { exact: true })).toBeVisible()
-  await expect(page.getByRole('group', { name: /Tickets for 30 selections/ })).toHaveCount(0)
+  await expect(page.getByText('Not enough matches for 30 selections', { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: /Accumulators for 30 selections/ })).toHaveCount(0)
 
   // A shared link opens the same ticket.
   await page.goto('/accumulators?size=5&ticket=2')
-  await expect(page.getByRole('article', { name: '5-selection accumulator, ticket 2' })).toBeVisible()
+  await expect(page.getByRole('article', { name: '5-selection accumulator, number 2' })).toBeVisible()
 })
 
 test('E2E-09 Results: yesterday\'s settled matches with score, graded pick and result; the day\'s record counts them', async ({ page }) => {
@@ -131,7 +131,7 @@ test('S-14 the next days load without their tickets; the day switch still has th
   page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === '/api/slate') slateCalls.push(u.search) })
   await page.goto('/accumulators')
   const tomorrow = page.getByRole('group', { name: 'Day' }).getByRole('button', { name: /^Tomorrow/ })
-  await expect(tomorrow).toHaveAttribute('title', /^\d+ matches, \d+ provisional tickets$/)
+  await expect(tomorrow).toHaveAttribute('title', /^\d+ matches, \d+ provisional accumulators$/)
   const ahead = slateCalls.filter((q) => q.includes('date='))
   expect(ahead.length).toBeGreaterThanOrEqual(1)
   for (const q of ahead) expect(q).toMatch(/&tickets=count$/)
@@ -559,7 +559,7 @@ test('the draft legal pages: a 404 for visitors; for an administrator readable, 
 test('a share link opens its own ticket, and Back does not return to the empty page (iteration 156)', async ({ page }) => {
   await adult(page)
   await page.goto('/accumulators?size=5&ticket=2')
-  await expect(page.getByRole('heading', { name: '5-selection accumulator · Ticket 2' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '5-selection accumulator · No. 2' })).toBeVisible()
   await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (/** @type {string} */ t) => { document.title = t } } }) })
   await page.getByRole('button', { name: 'Share link' }).click()
   await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible()
@@ -568,7 +568,7 @@ test('a share link opens its own ticket, and Back does not return to the empty p
   await page.goto('/how-we-grade')
   await page.goto(url)
   await expect(page).toHaveURL(/\/accumulators\?date=.*&size=5&ticket=2$/)
-  await expect(page.getByRole('heading', { name: '5-selection accumulator · Ticket 2' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '5-selection accumulator · No. 2' })).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(/how-we-grade/)
 })
@@ -578,9 +578,9 @@ test('combos: three selections per match, no sideways scroll, no accessibility f
   await page.goto('/accumulators')
   await page.getByRole('button', { name: 'Combos' }).click()
   await expect(page).toHaveURL(/view=combos/)
-  const card = page.getByRole('article', { name: '2-match combo · Ticket 1' })
+  const card = page.getByRole('article', { name: '2-match combo · No. 1' })
   await expect(card.getByRole('listitem')).toHaveCount(6)
-  await expect(page.getByRole('article', { name: /-match combo · Ticket/ })).toHaveCount(2) // four matches, each in one ticket
+  await expect(page.getByRole('article', { name: /-match combo · No\./ })).toHaveCount(2) // four matches, each in one ticket
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 800 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
@@ -591,7 +591,7 @@ test('combos: three selections per match, no sideways scroll, no accessibility f
 test('a combo is tracked as one bet with one price, and its share link opens on it (iteration 158)', async ({ page }) => {
   await adult(page)
   await page.goto('/accumulators?view=combos')
-  const card = page.getByRole('article', { name: '2-match combo · Ticket 1' })
+  const card = page.getByRole('article', { name: '2-match combo · No. 1' })
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (/** @type {string} */ t) => { document.body.dataset.copied = t } }, configurable: true }))
   await card.getByRole('button', { name: 'Share link' }).click()
   await card.getByRole('button', { name: 'Track as placed' }).click()
@@ -606,7 +606,7 @@ test('a combo is tracked as one bet with one price, and its share link opens on 
   await page.setViewportSize({ width: 390, height: 700 })
   await page.goto(url)
   await expect(page).toHaveURL(/accumulators\?.*view=combos/)
-  await expect(card.getByRole('heading', { name: '2-match combo · Ticket 1' })).toBeInViewport()
+  await expect(card.getByRole('heading', { name: '2-match combo · No. 1' })).toBeInViewport()
 })
 
 test('the keyboard keeps its place when a pressed button gives way (iteration 162)', async ({ page }) => {
@@ -640,7 +640,7 @@ test('the keyboard keeps its place when a pressed button gives way (iteration 16
   await page.keyboard.press('Enter')
   await mine.getByLabel('Stake', { exact: true }).fill('10')
   await page.keyboard.press('Enter')
-  await expect(row.getByRole('button', { name: /^Show legs of/ })).toBeFocused()
+  await expect(row.getByRole('button', { name: /^Show selections of/ })).toBeFocused()
   // The bet leaves the list being shown: the list's filter has it.
   const pending = mine.getByRole('button', { name: /^Pending/ })
   await pending.click()

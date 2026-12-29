@@ -34,7 +34,7 @@ import './builder.css'
 
 /** What a leg's market means for the bet (B13). */
 const legNote = (/** @type {string | null | undefined} */ market) => (isHighUncertainty(market) ? 'High uncertainty: one exact score among many.'
-  : market === DRAW_NO_BET ? 'A draw refunds this leg (it counts as 1.00).'
+  : market === DRAW_NO_BET ? 'A draw refunds this selection (it counts as 1.00).'
     : isAsianHandicap(market) ? 'Quarter lines can half win or half lose.' : null)
 /** @type {Record<string, string>} */
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert', model: 'Model only', market: 'Bookmaker market only', derived: 'From probability strip' }
@@ -174,7 +174,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
   // No result source lists these games, so a slip with them may never settle (2026-12-14).
   const unsourced = unsourcedLegs(slip, slates)
   const sum = unsourced.length
-    ? { ...base, warnings: [...base.warnings, { code: 'no_result_source', text: `No result source lists ${unsourced.map((l) => `${l.home} v ${l.away}`).join(', ')}, so ${unsourced.length > 1 ? 'these legs' : 'this leg'} may never be graded and the accumulator may stay pending.` }] }
+    ? { ...base, warnings: [...base.warnings, { code: 'no_result_source', text: `No result source lists ${unsourced.map((l) => `${l.home} v ${l.away}`).join(', ')}, so ${unsourced.length > 1 ? 'these selections' : 'this selection'} may never be graded and the accumulator may stay pending.` }] }
     : base
   const [msg, copy] = useCopy()
   const [saved, setSaved] = useState(false)
@@ -288,10 +288,10 @@ function SlipPanel({ slate, slipApi, slates, go }) {
       <p className="acca-notice slip-notice">
         <Info {...ICON} />
         <span>
-          Combined odds multiply the legs' prices and assume the legs are independent; legs from the same match are linked.
+          Combined odds multiply the selections' prices and assume the selections are independent; selections from the same match are linked.
           Listed prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return,
-          or its one price for the whole bet as Total odds, which replaces the legs' prices until you change a selection or a leg's price.
-          A bookmaker's cut grows with every leg: assuming a typical {Math.round(sum.marginPerLeg * 100)}% on one leg, it is about {Math.round(compoundedMargin(sum.marginPerLeg, 4) * 100)}% on four.
+          or its one price for the whole bet as Total odds, which replaces the selections' prices until you change a selection or its price.
+          A bookmaker's cut grows with every selection: assuming a typical {Math.round(sum.marginPerLeg * 100)}% on one selection, it is about {Math.round(compoundedMargin(sum.marginPerLeg, 4) * 100)}% on four.
           Fair prices have no cut, so they are not counted.
           Estimated chance is not a guarantee. 18+. <RgLink go={go}>Free, confidential help</RgLink>.
         </span>
@@ -450,7 +450,7 @@ function SavedList({ slipApi, slates }) {
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">Compare</span></th>
-            <th scope="col">Name</th><th scope="col">Saved</th><th scope="col" className="ta-r">Legs</th><th scope="col" className="ta-r">Odds</th>
+            <th scope="col">Name</th><th scope="col">Saved</th><th scope="col" className="ta-r">Selections</th><th scope="col" className="ta-r">Odds</th>
             <th scope="col" className="ta-r">Stake → return</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>

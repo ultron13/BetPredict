@@ -72,9 +72,9 @@ export function profitSeries(bets) {
 
 export const SIZE_BANDS = [
   { key: 'single', label: 'Singles', min: 1, max: 1 },
-  { key: '2-4', label: '2–4 legs', min: 2, max: 4 },
-  { key: '5-9', label: '5–9 legs', min: 5, max: 9 },
-  { key: '10+', label: '10+ legs', min: 10, max: Infinity },
+  { key: '2-4', label: '2–4 selections', min: 2, max: 4 },
+  { key: '5-9', label: '5–9 selections', min: 5, max: 9 },
+  { key: '10+', label: '10+ selections', min: 10, max: Infinity },
 ]
 
 /**
@@ -116,7 +116,7 @@ export function accaCategories(acca) {
 
 /** @type {Record<string, string>} */
 export const CATEGORY_LABELS = {
-  'low-leg': 'Low-leg (1–3)', medium: 'Medium (4–6)', 'high-variance': 'High-variance (7+)',
+  'low-leg': 'Small (1–3 selections)', medium: 'Medium (4–6)', 'high-variance': 'High-variance (7+)',
   daily: 'Daily (one date)', weekend: 'Weekend', custom: 'Your own', betpredict: 'From BetPredict',
 }
 

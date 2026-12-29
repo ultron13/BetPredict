@@ -80,18 +80,18 @@ describe('Bet tracker', () => {
     const s = testSlate()
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
     const table = screen.getByRole('table', { name: 'Tracked bets' })
-    expect(screen.queryByRole('list', { name: 'Legs of Three legs' })).toBeNull()
-    const show = within(table).getByRole('button', { name: 'Show legs of Three legs' })
+    expect(screen.queryByRole('list', { name: 'Selections of Three legs' })).toBeNull()
+    const show = within(table).getByRole('button', { name: 'Show selections of Three legs' })
     expect(show).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(show)
-    const items = within(screen.getByRole('list', { name: 'Legs of Three legs' })).getAllByRole('listitem').map((li) => li.textContent)
+    const items = within(screen.getByRole('list', { name: 'Selections of Three legs' })).getAllByRole('listitem').map((li) => li.textContent)
     expect(items).toEqual([
       'Fri 4 Dec · Arsenal v Chelsea: Match Result Arsenal to winWon',
       'Fri 4 Dec · Leeds v Hull: Match Result Leeds to winLost',
       'Fri 4 Dec · Derby v Stoke: Match Result Derby to winPending',
     ])
-    await userEvent.click(within(table).getByRole('button', { name: 'Hide legs of Three legs' }))
-    expect(screen.queryByRole('list', { name: 'Legs of Three legs' })).toBeNull()
+    await userEvent.click(within(table).getByRole('button', { name: 'Hide selections of Three legs' }))
+    expect(screen.queryByRole('list', { name: 'Selections of Three legs' })).toBeNull()
   })
 
   it('puts no single currency symbol on totals that add bets in different currencies', async () => {
@@ -131,10 +131,10 @@ describe('Bet tracker', () => {
     expect(rows[0]).toHaveTextContent('−R100.00')
     expect(rows[2]).toHaveTextContent('Add stake')
     expect(within(mine).queryByText('Not placed')).toBeNull()
-    const sizes = within(mine).getByRole('table', { name: 'Tracked bets by number of legs' })
+    const sizes = within(mine).getByRole('table', { name: 'Tracked bets by number of selections' })
     expect(within(sizes).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
       'Singles21–0100% n = 1 · small sample+R150.00150% n = 1 · small sample',
-      '2–4 legs10–10% n = 1 · small sample−R100.00−100% n = 1 · small sample',
+      '2–4 selections10–10% n = 1 · small sample−R100.00−100% n = 1 · small sample',
     ])
 
     URL.createObjectURL = vi.fn(() => 'blob:bets'); URL.revokeObjectURL = vi.fn()
@@ -262,7 +262,7 @@ describe('Bet tracker', () => {
     const hl = screen.getByRole('region', { name: 'Highs and lows' })
     const value = (label) => within(hl).getByText(label).nextElementSibling.textContent
     expect(value('Biggest win')).toBe('+R150.00 Big one')
-    expect(value('Longest odds landed')).toBe('2.50 Big one · 1 leg')
+    expect(value('Longest odds landed')).toBe('2.50 Big one · 1 selection')
     expect(value('Biggest loss')).toBe('−R100.00 Miss')
     expect(value('Longest winning run')).toBe('2 wins')
     expect(value('Longest losing run')).toBe('1 loss')
@@ -294,7 +294,7 @@ describe('Bet tracker', () => {
     await userEvent.click(within(table).getByRole('button', { name: 'Accumulator' }))
     expect(header('Accumulator')).toHaveAttribute('aria-sort', 'ascending') // text starts A–Z
     expect(names()).toEqual(['Loser', 'Open', 'Winner'])
-    await userEvent.click(within(table).getByRole('button', { name: 'Legs' }))
+    await userEvent.click(within(table).getByRole('button', { name: 'Selections' }))
     expect(names()).toEqual(['Loser', 'Winner', 'Open']) // 2 legs first; 1-leg tie: newest first
   })
 
@@ -391,9 +391,9 @@ describe('Bet tracker', () => {
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
     const hist = screen.getByRole('region', { name: 'BetPredict accumulator history' })
     await userEvent.click(within(hist).getByRole('button', { name: 'Combos' }))
-    expect(await within(hist).findByText('3 matches · ticket 2')).toBeInTheDocument()
+    expect(await within(hist).findByText('3 matches · no. 2')).toBeInTheDocument()
     expect(within(hist).getByText(/0 of 1 settled combos won/)).toBeInTheDocument()
-    expect(within(hist).getByRole('button', { name: /Show legs of ticket 2 of the 3-match combo/ })).toBeInTheDocument()
+    expect(within(hist).getByRole('button', { name: /Show selections of number 2 of the 3-match combo/ })).toBeInTheDocument()
   })
 
   it('lists every BetPredict accumulator, not the winners first (iteration 89), and can filter them, with legs', async () => {
@@ -407,9 +407,9 @@ describe('Bet tracker', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(4)
     await userEvent.click(within(hist).getByRole('button', { name: /^Won/ }))
     expect(within(table).getAllByRole('row')).toHaveLength(2)
-    await userEvent.click(within(table).getByRole('button', { name: /Show legs of the 6-selection/ }))
+    await userEvent.click(within(table).getByRole('button', { name: /Show selections of the 6-selection/ }))
     expect(within(table).getByText(/A v B/)).toBeInTheDocument()
-    await userEvent.click(within(table).getByRole('button', { name: /Hide legs/ }))
+    await userEvent.click(within(table).getByRole('button', { name: /Hide selections/ }))
     URL.createObjectURL = vi.fn(() => 'blob:h'); URL.revokeObjectURL = vi.fn()
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     await userEvent.click(within(hist).getByRole('button', { name: 'Export CSV' }))
@@ -429,8 +429,8 @@ describe('Bet tracker', () => {
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
     const table = await screen.findByRole('table', { name: 'BetPredict accumulator history' })
     expect(within(table).getAllByRole('row')).toHaveLength(4)
-    expect(within(table).getByText('6 legs · ticket 2')).toBeInTheDocument()
-    await userEvent.click(within(table).getByRole('button', { name: /Show legs of ticket 3 of the 6-selection/ }))
+    expect(within(table).getByText('6 selections · no. 2')).toBeInTheDocument()
+    await userEvent.click(within(table).getByRole('button', { name: /Show selections of number 3 of the 6-selection/ }))
     expect(within(table).getByText(/H3 v A3/)).toBeInTheDocument()
     expect(errors.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([])
   })
@@ -456,9 +456,9 @@ describe('Bet tracker', () => {
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes('kind=mixed'))).toBe(false) // only when asked for
     await userEvent.click(within(hist).getByRole('button', { name: 'Mixed' }))
     expect(await within(hist).findByText(/1 of 3 settled mixed accumulators won/)).toBeInTheDocument()
-    expect(within(hist).getByText('2 legs · batch 1 · ticket 2')).toBeInTheDocument()
+    expect(within(hist).getByText('2 selections · batch 1 · no. 2')).toBeInTheDocument()
     // The first request fails: the row says so, and opening it again asks again.
-    const open = () => within(hist).getByRole('button', { name: /(Show|Hide) legs of ticket 1 of mixed batch 1/ })
+    const open = () => within(hist).getByRole('button', { name: /(Show|Hide) selections of number 1 of mixed batch 1/ })
     await userEvent.click(open())
     expect(await within(hist).findByText(/could not be loaded/)).toBeInTheDocument()
     await userEvent.click(open())
@@ -466,10 +466,10 @@ describe('Bet tracker', () => {
     expect(await within(hist).findByText(/H11 v A11/)).toHaveTextContent('Fri 4 Dec: H11 v A11')
     // Another ticket of the batch needs no other request.
     const asked = fetchMock.mock.calls.length
-    await userEvent.click(within(hist).getByRole('button', { name: /Show legs of ticket 2 of mixed batch 1/ }))
+    await userEvent.click(within(hist).getByRole('button', { name: /Show selections of number 2 of mixed batch 1/ }))
     expect(await within(hist).findByText(/H12 v A12/)).toBeInTheDocument()
     expect(fetchMock.mock.calls.length).toBe(asked)
-    expect(historyCsv(list).split(/\r?\n/)[0]).toBe('Date,Mixed batch,Size,Ticket,Status,Fair odds,Estimated chance,Won,Lost,Void,Pending')
+    expect(historyCsv(list).split(/\r?\n/)[0]).toBe('Date,Mixed batch,Size,Number,Status,Fair odds,Estimated chance,Won,Lost,Void,Pending')
   })
 
   it('T-2: lists 50 accumulators at a time, and a new filter starts again from 50', async () => {
@@ -581,7 +581,7 @@ describe('TRK-03 saved accumulator outcomes panel', () => {
     render(<SlipContext.Provider value={partial({ saved })}><SavedOutcomes slate={s} /></SlipContext.Provider>)
     const table = screen.getByRole('table', { name: 'Saved accumulator outcomes by category' })
     const rows = within(table).getAllByRole('row').slice(1).map((r) => r.textContent)
-    expect(rows[0]).toBe('Low-leg (1–3)21–001100% n = 1 · small sample')
+    expect(rows[0]).toBe('Small (1–3 selections)21–001100% n = 1 · small sample')
     expect(screen.getByText('Win rate', { selector: 'dt' }).closest('.figure')).toHaveTextContent('100%n = 1 · small sample')
   })
 })

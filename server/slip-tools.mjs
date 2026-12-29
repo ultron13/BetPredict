@@ -57,7 +57,7 @@ const filterProps = {
   sport: { type: 'string', description: 'Sport key, e.g. football, basketball, ice-hockey. Omit for all sports.' },
   market: { type: 'string', enum: MARKETS, description: 'Market type. "any" mixes markets.' },
   team: { type: 'string', description: 'Only matches involving this team (partial name).' },
-  min_prob: { type: 'number', description: 'Lowest estimated chance per leg, 0-1.' },
+  min_prob: { type: 'number', description: 'Lowest estimated chance per selection, 0-1.' },
   agreement: { type: 'string', enum: ['any', 'expert', 'agree'], description: '"expert": backed by at least one expert source; "agree": expert sources and the model agree.' },
 }
 
@@ -92,9 +92,9 @@ export const TOOL_DEFS = [
   fn('load_saved_accumulator', "Replace the user's current accumulator with one of their saved accumulators (id from list_saved_accumulators).", {
     id: { type: 'string' },
   }, ['id']),
-  fn('build_accumulator', "Replace the user's accumulator with a new one built by fixed rules from the slate (one leg per match).", {
-    legs: { type: 'integer', minimum: 1, maximum: MAX_LEGS },
-    risk: { type: 'string', enum: Object.keys(RISK_TIERS), description: "Target band for the accumulator's combined estimated chance (not per leg): conservative ≥25%; balanced 10–25%; bold 2–10%. Omit for the likeliest legs with no band." },
+  fn('build_accumulator', "Replace the user's accumulator with a new one built by fixed rules from the slate (one selection per match).", {
+    legs: { type: 'integer', minimum: 1, maximum: MAX_LEGS, description: 'Number of selections.' },
+    risk: { type: 'string', enum: Object.keys(RISK_TIERS), description: "Target band for the accumulator's combined estimated chance (not per selection): conservative ≥25%; balanced 10–25%; bold 2–10%. Omit for the likeliest selections with no band." },
     ...filterProps,
     min_total_odds: { type: 'number' },
     max_total_odds: { type: 'number' },
@@ -102,11 +102,11 @@ export const TOOL_DEFS = [
   fn('add_selection', "Add a selection to the user's accumulator by its id from find_selections or get_match_options.", {
     selection_id: { type: 'string' },
   }, ['selection_id']),
-  fn('remove_selection', 'Remove a leg by its 1-based position, or the weakest leg (lowest estimated chance).', {
+  fn('remove_selection', 'Remove a selection by its 1-based position, or the weakest selection (lowest estimated chance).', {
     position: { type: 'integer', minimum: 1 },
     weakest: { type: 'boolean' },
   }),
-  fn('replace_selection', 'Replace the leg at a 1-based position with another selection id.', {
+  fn('replace_selection', 'Replace the selection at a 1-based position with another selection id.', {
     position: { type: 'integer', minimum: 1 },
     selection_id: { type: 'string' },
   }, ['position', 'selection_id']),
@@ -115,7 +115,7 @@ export const TOOL_DEFS = [
     currency: { type: 'string', enum: CURRENCIES.filter(Boolean), description: 'Currency symbol if the user stated one, e.g. "R" for rand.' },
   }, ['stake']),
   fn('get_accumulator', "Show the user's current accumulator with odds, returns and estimated chance."),
-  fn('clear_accumulator', "Remove every leg from the user's accumulator."),
+  fn('clear_accumulator', "Remove every selection from the user's accumulator."),
 ]
 
 const pct = (/** @type {number | null | undefined} */ p) => (typeof p === 'number' && Number.isFinite(p) ? `${Math.round(p * 100)}%` : 'unknown')
@@ -171,9 +171,9 @@ export function slipView(slip, sources) {
     estimated_chance_all_win: s.chance != null ? `${(s.chance * 100).toPrecision(2)}%` : 'unknown',
     chance_band: s.riskBand ?? 'unknown',
     one_in: s.oneInN,
-    chance_method: s.chanceMethod === 'joint' ? 'same-match legs combined on the match score matrix; other matches independent' : s.chanceMethod === 'independent' ? 'legs assumed independent' : null,
+    chance_method: s.chanceMethod === 'joint' ? 'same-match selections combined on the match score matrix; other matches independent' : s.chanceMethod === 'independent' ? 'selections assumed independent' : null,
     chance_implied_by_prices: s.impliedChance != null ? `${(s.impliedChance * 100).toPrecision(2)}%` : null,
-    compounded_bookmaker_margin: s.compoundedMargin != null ? `${(s.compoundedMargin * 100).toFixed(1)}% (assuming ${s.marginPerLeg * 100}% per leg)` : null,
+    compounded_bookmaker_margin: s.compoundedMargin != null ? `${(s.compoundedMargin * 100).toFixed(1)}% (assuming ${s.marginPerLeg * 100}% per selection)` : null,
     stake: s.stake != null ? `${slip.currency || ''}${s.stake}` : null,
     potential_return: s.returns != null ? `${slip.currency || ''}${s.returns.toFixed(2)}` : null,
     warnings: s.warnings.map((w) => w.text),
@@ -436,18 +436,18 @@ async function callTool(name, args, state) {
       if (out.error) return { error: out.error, matches_available: out.available, accumulator_unchanged: true }
       const done = change(out.legs.map(strip))
       return out.unestimated
-        ? { ...done, note: 'Built from the picks most expert sources back: no estimated chance or price is available for these legs, so the combined chance and odds are unknown. Say so; never give a chance or odds for this accumulator.' }
+        ? { ...done, note: 'Built from the picks most expert sources back: no estimated chance or price is available for these selections, so the combined chance and odds are unknown. Say so; never give a chance or odds for this accumulator.' }
         : done
     }
     case 'add_selection': {
       const o = selectionOn(a.selection_id)
       if (!o) return { error: 'Unknown selection id. Use find_selections or get_match_options to get one.' }
       if (hasStarted(o, filters.now)) return { error: `${o.home} v ${o.away} has already kicked off, so it cannot be added. Use find_selections for matches still to play.` }
-      if (state.slip.legs.length >= MAX_LEGS) return { error: `An accumulator can have at most ${MAX_LEGS} legs.` }
+      if (state.slip.legs.length >= MAX_LEGS) return { error: `An accumulator can have at most ${MAX_LEGS} selections.` }
       if (state.slip.legs.some((l) => l.key === o.key)) return { error: 'That selection is already in the accumulator.' }
       const same = state.slip.legs.some((l) => matchKey(l) === matchKey(o))
       const res = change([...state.slip.legs, strip(o)])
-      return same ? { ...res, note: 'This match already had a leg; same-match legs are linked.' } : res
+      return same ? { ...res, note: 'This match already had a selection; same-match selections are linked.' } : res
     }
     case 'remove_selection': {
       if (!state.slip.legs.length) return { error: 'The accumulator is empty.' }
@@ -560,7 +560,7 @@ async function callTool(name, args, state) {
         if (bad.length) return { error: `Unknown selection id(s): ${bad.join(', ')}. Use find_selections or get_match_options.` }
         legs = found.map((o) => strip(/** @type {NonNullable<typeof o>} */ (o)))
       }
-      if (!legs.length) return { error: 'No legs: give selection_ids or build an accumulator first.' }
+      if (!legs.length) return { error: 'No selections: give selection_ids or build an accumulator first.' }
       const slip = { legs, stake: a.stake ?? state.slip.stake, currency: state.slip.currency, totalOdds: legs === state.slip.legs ? state.slip.totalOdds ?? null : null }
       return { calculation: slipView(slip, state.sources), accumulator_unchanged: true }
     }

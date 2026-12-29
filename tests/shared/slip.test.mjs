@@ -218,7 +218,7 @@ describe('slipSummary', () => {
     expect(slipSummary().legs).toBe(0)
     const two = slipSummary({ legs: [leg(), leg({ pick: 'x' }), leg({ matchId: 'n' }), leg({ matchId: 'n', pick: 'y' }), leg({ matchId: 'z', odds: null }), leg({ matchId: 'q', odds: null })] })
     expect(two.warnings[0].text).toMatch(/^2 matches have/)
-    expect(two.warnings[1].text).toMatch(/^2 legs have/)
+    expect(two.warnings[1].text).toMatch(/^2 selections have/)
   })
 
   it('legs of one match that cannot all win give a chance of 0 and a contradiction warning, with or without a model', () => {
@@ -349,9 +349,9 @@ describe('autoBuild', () => {
   it('says how near the nearest combination came, and which way to move', () => {
     const s = slateOf(matches(12))
     // Twelve legs, at most six per market: 0.8^6 · 0.75^6 = 0.0467 is the most likely possible.
-    expect(autoBuild(s, { legs: 12, risk: 'conservative' })).toEqual({ legs: [], available: 12, error: 'No 12-leg combination has an estimated combined chance in the conservative band (≥ 25%); the nearest is 4.7%, less likely than the band. Fewer legs, or a bolder level, would fit.' })
+    expect(autoBuild(s, { legs: 12, risk: 'conservative' })).toEqual({ legs: [], available: 12, error: 'No 12-selection combination has an estimated combined chance in the conservative band (≥ 25%); the nearest is 4.7%, less likely than the band. Fewer selections, or a bolder level, would fit.' })
     // One leg can be no less likely than 0.25, above the bold band.
-    expect(autoBuild(s, { legs: 1, risk: 'bold' }).error).toBe('No 1-leg combination has an estimated combined chance in the bold band (2–10%); the nearest is 25%, more likely than the band. More legs, or a more conservative level, would fit.')
+    expect(autoBuild(s, { legs: 1, risk: 'bold' }).error).toBe('No 1-selection combination has an estimated combined chance in the bold band (2–10%); the nearest is 25%, more likely than the band. More selections, or a more conservative level, would fit.')
   })
   it('legs without a probability estimate are never chosen automatically', () => {
     const ms = matches(2)
@@ -366,12 +366,12 @@ describe('autoBuild', () => {
     const low = autoBuild(s, { legs: 3, market: 'any', maxTotalOdds: 2.2 })
     expect(low.error).toBeUndefined()
     // Odds ≤ 2.2 imply a chance far above the bold band's 10 %: the band is reported, not ignored.
-    expect(autoBuild(s, { legs: 3, risk: 'bold', maxTotalOdds: 2.2 }).error).toMatch(/^No 3-leg combination has an estimated combined chance in the bold band/)
+    expect(autoBuild(s, { legs: 3, risk: 'bold', maxTotalOdds: 2.2 }).error).toMatch(/^No 3-selection combination has an estimated combined chance in the bold band/)
     expect([...low.legs].reduce((/** @type {number} */ p, l) => p * l.odds, 1)).toBeLessThanOrEqual(2.2)
     const high = autoBuild(s, { legs: 3, risk: 'bold', minTotalOdds: 4 })
     expect([...high.legs].reduce((/** @type {number} */ p, l) => p * l.odds, 1)).toBeGreaterThanOrEqual(4)
     const impossible = autoBuild(s, { legs: 2, risk: 'bold', minTotalOdds: 100 })
-    expect(impossible.error).toMatch(/^No 2-leg combination found with combined odds 100–… in the bold band; the closest was [\d.]+\.$/)
+    expect(impossible.error).toMatch(/^No 2-selection combination found with combined odds 100–… in the bold band; the closest was [\d.]+\.$/)
     expect(autoBuild(s, { legs: 2, maxTotalOdds: 1.01 }).error).toMatch(/…–1.01/)
   })
 })

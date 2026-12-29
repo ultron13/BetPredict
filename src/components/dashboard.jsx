@@ -193,7 +193,7 @@ function SavedAccumulators({ slip, slate, go }) {
             const { status } = gradeSlip(s, slates)
             return (
               <li key={s.id}>
-                <span><strong>{s.name}</strong> <span className="muted">{sum.legs} selections · {sum.combinedOdds != null ? `odds ${fmtOdds(sum.combinedOdds)}` : 'not every leg has a price'}</span></span>
+                <span><strong>{s.name}</strong> <span className="muted">{sum.legs} selections · {sum.combinedOdds != null ? `odds ${fmtOdds(sum.combinedOdds)}` : 'not every selection has a price'}</span></span>
                 <span className="dash-saved-end">
                   <ResultBadge status={status} />
                   <button type="button" className="btn btn--ghost" aria-label={`Open ${s.name} in the builder`} onClick={() => { slip.open(s.id); go('/builder') }}>Open</button>
@@ -261,11 +261,11 @@ export function FeaturedAccaPanel({ slate, stats, go }) {
             <div><dt>Estimated chance</dt><dd className="num">{acca.legacy ? '—' : unestimated ? 'Not available' : oneIn(acca.combinedProb)}</dd></div>
             <div><dt>Fair odds</dt><dd className="num">{acca.legacy ? '—' : unestimated ? 'Not available' : fmtOdds(acca.fairOdds)}</dd></div>
             <div><dt>Expert + model agree</dt><dd className="num">{acca.legacy ? '—' : hasModelOn([slate]) ? `${acca.agreeLegs} of ${acca.size}` : 'No model yet'}</dd></div>
-            <div><dt>Legs won</dt><dd className="num">{grade.won} of {acca.size} <small className="muted">{grade.lost} lost · {grade.pending} pending</small></dd></div>
+            <div><dt>Selections won</dt><dd className="num">{grade.won} of {acca.size} <small className="muted">{grade.lost} lost · {grade.pending} pending</small></dd></div>
           </dl>
           {unestimated && (
             <p className="dash-note">
-              {acca.unestimatedLegs} of {acca.size} legs are expert picks with no probability estimate, so the chance is not shown rather than guessed.
+              {acca.unestimatedLegs} of {acca.size} selections are expert picks with no probability estimate, so the chance is not shown rather than guessed.
             </p>
           )}
           {slip && (

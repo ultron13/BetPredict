@@ -46,7 +46,7 @@ describe('IMP-20 Today / Tomorrow', () => {
   it('IMP-20-5 provisional tickets say they are provisional and when the final ones come', () => {
     const s = { slateDate: '2026-12-09', accumulators: [{ status: 'built' }, { status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-08T13:00:00Z', provisional: true } }
     render(<TicketsPosted slate={s} />)
-    expect(screen.getByText(/2 provisional tickets/)).toHaveTextContent('The final tickets are posted at midnight')
+    expect(screen.getByText(/2 provisional accumulators/)).toHaveTextContent('The final accumulators are posted at midnight')
   })
 
   it('IMP-20-6 a dated slate falls back to upcoming.json; the summary counts matches and built tickets', () => {

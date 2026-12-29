@@ -80,10 +80,10 @@ export default function ResponsibleGambling() {
           <p>
             BetPredict collects predictions from public sources, compares them with bookmaker prices and estimates how likely
             each outcome is. It is an analytics tool. It does not take bets, and nothing on it is a guarantee: even a selection
-            estimated at 80% loses one time in five, and an accumulator loses if any one leg loses.
+            estimated at 80% loses one time in five, and an accumulator loses if any one selection loses.
           </p>
           <p>
-            Bookmakers build a margin into every price, and it compounds with every leg of an accumulator, so over time the
+            Bookmakers build a margin into every price, and it compounds with every selection of an accumulator, so over time the
             odds favour the bookmaker. Treat any money you stake as the cost of entertainment, not as a way to earn.
           </p>
           <p>You must be 18 or older, or the legal gambling age where you live if that is higher, to use BetPredict.</p>

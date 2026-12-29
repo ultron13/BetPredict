@@ -90,7 +90,7 @@ function Asked({ slate, today, aheadSlates, go, path }) {
       )}
       {posted && isNew && !reading && (
         <Notice action="See accumulators" onClose={close(() => seeTickets(today))} onAction={() => go('/accumulators', { date: null })}>
-          Today&apos;s accumulators are posted: {posted.count} ticket{posted.count === 1 ? '' : 's'}{posted.at && `, ${fmtDateTime(posted.at)}`}.
+          Today&apos;s accumulators are posted: {posted.count} in all{posted.at && `, ${fmtDateTime(posted.at)}`}.
         </Notice>
       )}
     </>

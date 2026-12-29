@@ -18,7 +18,7 @@ describe('share links', () => {
     expect(sharedAppPath(m)).toBe('/accumulators?date=2026-12-27&size=6&ticket=2&view=mixed&batch=3')
     const c = { ...t, size: 3, combo: true }
     expect(sharedAppPath(c)).toBe('/accumulators?date=2026-12-27&size=3&ticket=2&view=combos')
-    expect(shareTitle(c)).toBe('BetPredict 3-match combo · 27 December 2026 · ticket 2')
+    expect(shareTitle(c)).toBe('BetPredict 3-match combo · 27 December 2026 · no. 2')
     for (const x of [t, m, c]) expect(readShare(Object.fromEntries(new URL(sharePath(x), 'https://x.y').searchParams))).toEqual(x)
   })
   it('refuse anything else', () => {
@@ -33,7 +33,7 @@ describe('GET /share', () => {
     const res = await request(app).get(path).query(Q).set('User-Agent', 'curl/8')
     expect(res.status).toBe(200)
     expect(res.type).toBe('text/html')
-    expect(res.text).toContain('<meta property="og:title" content="BetPredict 6-selection accumulator · 27 December 2026 · ticket 2">')
+    expect(res.text).toContain('<meta property="og:title" content="BetPredict 6-selection accumulator · 27 December 2026 · no. 2">')
     expect(res.text).toContain('content="https://bets.example/og-image.png"')
     expect(res.text).toContain('content="https://bets.example/share?date=2026-12-27&#38;size=6&#38;ticket=2"')
     expect(res.text).toMatch(/not a guarantee\. 18\+/)

@@ -104,7 +104,7 @@ export function matchesMessage(soon, today, timeZone) {
   }
 }
 /** @param {number} count @returns {Message} */
-export const ticketsMessage = (count) => ({ title: 'Today\'s accumulators are posted', body: `${count} ticket${count === 1 ? '' : 's'}. For information only, 18+.`, url: '/accumulators', tag: 'tickets' })
+export const ticketsMessage = (count) => ({ title: 'Today\'s accumulators are posted', body: `${count} in all. For information only, 18+.`, url: '/accumulators', tag: 'tickets' })
 
 /**
  * One run. Returns counts only: nothing about who was told what.

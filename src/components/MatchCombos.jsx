@@ -50,14 +50,14 @@ function ComboCard({ ticket: t, slate, go, shared }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(comboText(t, slate.slateDate)); setMsg('Copied') } catch { setMsg('Copy is not available here') }
   }
-  const name = `${t.size}-match combo · Ticket ${t.ticket}`
+  const name = `${t.size}-match combo · No. ${t.ticket}`
   return (
     <article className="acca" aria-label={name} ref={ref}>
       <header className="acca-head">
         <div>
           <h2 className="acca-title">{name}</h2>
           <p className="acca-sub">Estimated chance {pct(t.combinedProb)} ({oneIn(t.combinedProb)}) · fair odds {fmtOdds(t.fairOdds)} · every selection must win</p>
-          {t.addedAt && <p className="acca-sub">Added {fmtDateTime(t.addedAt)}, after a match on an earlier ticket was taken off the list or postponed.</p>}
+          {t.addedAt && <p className="acca-sub">Added {fmtDateTime(t.addedAt)}, after a match on an earlier combo was taken off the list or postponed.</p>}
         </div>
         <ResultBadge status={grade.status} />
       </header>
@@ -78,7 +78,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
         <span className="sr-only" role="status">{msg}</span>
         <ShareTicket ticket={{ date: slate.slateDate, size: t.size, ticket: t.ticket, batch: null, combo: true }} />
         {slip && !tracked && (
-          <button type="button" className="btn" onClick={() => { focusAfter(() => viewRef.current); setTried(true); slip.track(legs, `BetPredict ${t.size}-match combo · ticket ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' }) }}>
+          <button type="button" className="btn" onClick={() => { focusAfter(() => viewRef.current); setTried(true); slip.track(legs, `BetPredict ${t.size}-match combo · no. ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' }) }}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}
@@ -101,7 +101,7 @@ export default function MatchCombos({ slate, today, go, asked = null }) {
   return (
     <>
       <p className="toolbar-note">
-        Each match is in one ticket only, with three selections: the ones this season&apos;s results favour most, against an average match in the same competition. Selections in one match are linked,
+        Each match is in one combo only, with three selections: the ones this season&apos;s results favour most, against an average match in the same competition. Selections in one match are linked,
         so their chance is worked out together. Fair odds are estimates, not bookmaker prices. <NumbersLink />
       </p>
       <p className="toolbar-note">
@@ -109,7 +109,7 @@ export default function MatchCombos({ slate, today, go, asked = null }) {
         The method was tested on past Premier League matches only.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>
-      {asked && !tickets.some(isAsked) && <p className="toolbar-note" role="note">The {asked.size}-match combo, ticket {asked.ticket}, is not here. A combo is withdrawn if one of its matches is taken off the list.</p>}
+      {asked && !tickets.some(isAsked) && <p className="toolbar-note" role="note">The {asked.size}-match combo, number {asked.ticket}, is not here. A combo is withdrawn if one of its matches is taken off the list.</p>}
       {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} go={go} shared={isAsked(t)} />) : today && slate.slateDate > today ? (
         <EmptyState title="Combos are posted on the day">
           This day&apos;s combos are built after midnight (Johannesburg time), from the results up to then.

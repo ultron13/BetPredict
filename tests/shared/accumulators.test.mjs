@@ -344,7 +344,7 @@ describe('AI summaries', () => {
     expect(accaPrompt(six)).toContain('backed by BetPredict Model and sm')
     expect(p.split('\n').filter((l) => /^\d+\. /.test(l))).toHaveLength(6)
     // Estimates and model picks exist here, so the weakest legs and the agreement are asked for.
-    expect(p).toMatch(/name the one or two weakest legs/)
+    expect(p).toMatch(/name the one or two weakest selections/)
     expect(p).toMatch(/backed by both an expert source and the BetPredict Model/)
   })
   // Live 2026-12-13: with no estimate and no model pick on any leg, the fixed instructions
@@ -353,10 +353,10 @@ describe('AI summaries', () => {
   it('asks only for what the legs can support when no leg has an estimate or a model pick', () => {
     const legs = ['A', 'B'].map((h) => ({ home: h, away: `${h}2`, sport: 'football', market: 'Match Result', pick: `${h} to win`, prob: null, probFrom: null, backers: ['sm', 'sk'] }))
     const p = accaPrompt({ size: 2, ticket: 1, combinedProb: null, legs })
-    expect(p).toMatch(/No leg has a probability estimate/)
-    expect(p).toMatch(/do not call any leg weak, weakest or strongest/)
-    expect(p).not.toMatch(/name the one or two weakest legs/)
-    expect(p).toMatch(/No leg has a BetPredict Model pick: do not mention the model/)
+    expect(p).toMatch(/No selection has a probability estimate/)
+    expect(p).toMatch(/do not call any selection weak, weakest or strongest/)
+    expect(p).not.toMatch(/name the one or two weakest selections/)
+    expect(p).toMatch(/No selection has a BetPredict Model pick: do not mention the model/)
     expect(p).not.toMatch(/backed by both an expert source and the BetPredict Model/)
   })
 })
@@ -392,7 +392,7 @@ describe('accumulator tickets (ACCA-T)', () => {
       const t = bySize(out, size)
       expect(t.map((a) => a.ticket)).toEqual([1, 2, 3, 4, 5, 6])
       expect(t.every((a) => a.ticketsBuilt === 6 && a.reason === undefined)).toBe(true)
-      expect(t[0].label).toBe('Strongest legs')
+      expect(t[0].label).toBe('Strongest selections')
       expect(t.every((a) => !/safe|banker|sure|guarant/i.test(a.label))).toBe(true)
     }
     expect(new Set(out.map((a) => a.id)).size).toBe(out.length)

@@ -37,7 +37,7 @@ describe('Combos', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Track as placed' }))
     expect(screen.queryByRole('button', { name: 'Track as placed' })).toBeNull()
     const [bet] = seen.current?.saved ?? []
-    expect(bet).toMatchObject({ source: 'betpredict', name: expect.stringMatching(/^BetPredict 2-match combo · ticket 1 · /) })
+    expect(bet).toMatchObject({ source: 'betpredict', name: expect.stringMatching(/^BetPredict 2-match combo · no. 1 · /) })
     expect(bet.legs.map((l) => l.odds)).toEqual(Array(6).fill(null))
     await userEvent.click(screen.getByRole('button', { name: 'View in Bet tracker' }))
     expect(go).toHaveBeenCalledWith('/tracker')
@@ -49,7 +49,7 @@ describe('Combos', () => {
     expect(scroll).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(/is not here/)).toBeNull()
     show(testSlate(), {}, 'view=combos&size=3&ticket=2')
-    expect(screen.getByText(/The 3-match combo, ticket 2, is not here/)).toBeInTheDocument()
+    expect(screen.getByText(/The 3-match combo, number 2, is not here/)).toBeInTheDocument()
   })
   it('says when a ticket was added later in the day, and why (iteration 176)', () => {
     const s = testSlate()
@@ -58,7 +58,7 @@ describe('Combos', () => {
     const [t] = s.combos.tickets
     if (t) t.addedAt = `${D}T12:00:00.000Z`
     show(s)
-    expect(screen.getByText(/^Added 4 Dec, \d\d:\d\d, after a match on an earlier ticket was taken off the list or postponed\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Added 4 Dec, \d\d:\d\d, after a match on an earlier combo was taken off the list or postponed\.$/)).toBeInTheDocument()
   })
   it('shares its own link', async () => {
     show(testSlate())
@@ -69,7 +69,7 @@ describe('Combos', () => {
   })
   it('shows each match with its three selections, their joint chance and the season behind them', () => {
     show(testSlate())
-    const card = screen.getByRole('article', { name: '2-match combo · Ticket 1' })
+    const card = screen.getByRole('article', { name: '2-match combo · No. 1' })
     const part = within(card).getByRole('group', { name: 'Arsenal v Hull' })
     expect(within(part).getAllByRole('listitem')).toHaveLength(3)
     expect(within(part).getByRole('heading')).toHaveTextContent(/fair odds \d/)

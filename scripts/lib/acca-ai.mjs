@@ -4,8 +4,8 @@ import { chat } from './openrouter.mjs'
 import { oneIn, probFromLabel, ACCA_SIZES } from '../../shared/accumulators.mjs'
 
 const PROMPT = `You write a short, neutral summary of a sports accumulator for BetPredict.
-Use only the legs listed. In 2-3 sentences, cover what the "Write about" lines after the legs ask for, and nothing they rule out.
-State the estimated chance exactly as given. Never present anything as certain or free of risk. No staking advice, no instructions to bet. Plain text, no lists, no headings.`
+Use only the selections listed. In 2-3 sentences, cover what the "Write about" lines after the selections ask for, and nothing they rule out.
+State the estimated chance exactly as given. Never present anything as certain or free of risk. No staking advice, no instructions to bet. Say "selection", not "leg", and "accumulator", not "ticket". Plain text, no lists, no headings.`
 
 /**
  * The ticket fields the summaries read and set.
@@ -23,7 +23,7 @@ export function accaPrompt(acca, sources = {}) {
   // A mixed ticket (I-21, iteration 76) has legs over several days: each leg says its day.
   const days = [...new Set(acca.legs.map((l) => l.date).filter(Boolean))].sort()
   const legs = acca.legs.map((l, i) => `${i + 1}. ${l.date ? `${l.date}: ` : ''}${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${l.prob != null && Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${(l.backers ?? []).map(name).join(' and ')}`)
-  return `${acca.size}-selection accumulator${days.length > 1 ? ` over ${days.length} days (${days.join(', ')})` : ''}${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
+  return `${acca.size}-selection accumulator${days.length > 1 ? ` over ${days.length} days (${days.join(', ')})` : ''}${acca.ticket ? `, number ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every selection wins: ${oneIn(acca.combinedProb)} (selections assumed independent).` : 'Estimated chance that every selection wins: not available (some selections have no estimate).'}\nLegs:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
 }
 
 /**
@@ -35,14 +35,14 @@ export function accaPrompt(acca, sources = {}) {
  */
 export function accaAsks(acca) {
   const asks = ['the market mix']
-  if (acca.legs.some((l) => l.backers?.includes('model'))) asks.push('how many legs are backed by both an expert source and the BetPredict Model')
-  else asks.push('No leg has a BetPredict Model pick: do not mention the model')
+  if (acca.legs.some((l) => l.backers?.includes('model'))) asks.push('how many selections are backed by both an expert source and the BetPredict Model')
+  else asks.push('No selection has a BetPredict Model pick: do not mention the model')
   const estimated = acca.legs.filter((l) => Number.isFinite(l.prob))
-  if (estimated.length) asks.push('name the one or two weakest legs (lowest estimated probability)')
+  if (estimated.length) asks.push('name the one or two weakest selections (lowest estimated probability)')
   if (estimated.length < acca.legs.length) {
     asks.push(estimated.length
-      ? 'legs marked "no probability estimate" cannot be ranked: do not call them weak, weakest or strongest'
-      : 'No leg has a probability estimate: say so once, and do not call any leg weak, weakest or strongest; you may say how many sources back each leg')
+      ? 'selections marked "no probability estimate" cannot be ranked: do not call them weak, weakest or strongest'
+      : 'No selection has a probability estimate: say so once, and do not call any selection weak, weakest or strongest; you may say how many sources back each selection')
   }
   return asks
 }

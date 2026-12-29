@@ -17,7 +17,14 @@ export function shortfallText(qualifying, slateDate, today) {
 /** The Overview's empty accumulator panel: { title, body }. */
 /** @param {string} slateDate @param {string} today */
 export function noTicketText(slateDate, today) {
-  if (slateDate > today) return { title: 'No accumulator for this date yet', body: 'Its tickets are built from the predictions in by midnight before it; none qualify yet.' }
+  if (slateDate > today) return { title: 'No accumulator for this date yet', body: 'They are built from the predictions in by midnight before it; none qualify yet.' }
   if (slateDate === today) return { title: 'No accumulator for this date', body: 'Not enough selections qualified at midnight to build one.' }
   return { title: 'No accumulator for this date', body: 'There were not enough qualifying selections, or this day is from before BetPredict made accumulators.' }
 }
+
+/**
+ * A label or reason stored with a day's accumulators. Those stored before iteration 185 said "legs" and
+ * "tickets"; they are shown for 31 days.
+ * @param {unknown} text
+ */
+export const storedText = (text) => String(text ?? '').replace(/\blegs\b/g, 'selections').replace(/\btickets\b/g, 'accumulators')

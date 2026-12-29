@@ -29,5 +29,5 @@ export const sharedAppPath = (t) => `/accumulators?${new URLSearchParams({ ...qu
 
 /** @param {SharedTicket} t */
 export const shareTitle = (t) =>
-  `BetPredict ${t.size}-${t.combo ? 'match combo' : 'selection accumulator'} · ${new Date(`${t.date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}${t.batch ? ` · mixed batch ${t.batch}` : ''} · ticket ${t.ticket}`
+  `BetPredict ${t.size}-${t.combo ? 'match combo' : 'selection accumulator'} · ${new Date(`${t.date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}${t.batch ? ` · mixed batch ${t.batch}` : ''} · no. ${t.ticket}`
 export const SHARE_TEXT = 'See the selections and how they did. All of them must win. An estimate, not a guarantee. 18+.'

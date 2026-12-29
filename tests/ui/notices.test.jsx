@@ -88,7 +88,7 @@ describe('the day\'s accumulators', () => {
   it('are announced once a day to those who asked', () => {
     ask('tickets'); act(() => seeTickets('2026-12-03'))
     const { rerender } = render(<Shown slate={day(TODAY, [], posted)} />)
-    expect(screen.getByRole('status')).toHaveTextContent("Today's accumulators are posted: 2 tickets, 3 Dec, 22:06.")
+    expect(screen.getByRole('status')).toHaveTextContent("Today's accumulators are posted: 2 in all, 3 Dec, 22:06.")
     rerender(<Shown slate={day(TODAY, [], posted)} path="/accumulators" />)
     expect(screen.queryByRole('status')).toBeNull()
     rerender(<Shown slate={day(TODAY, [], posted)} />)

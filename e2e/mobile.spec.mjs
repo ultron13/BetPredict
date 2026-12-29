@@ -100,11 +100,11 @@ test('E2E-12 at 375 px: accumulator sizes and tickets, Results and the stale not
   await adult(page)
   await page.goto('/accumulators')
   await expect(page.getByRole('group', { name: 'Accumulator size' }).getByRole('button', { name: /^6 selections/ })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('group', { name: 'Tickets for 6 selections' }).getByRole('button', { name: 'Ticket 2' }).click()
-  await expect(page.getByRole('article', { name: '6-selection accumulator, ticket 2' })).toBeVisible()
+  await page.getByRole('group', { name: 'Accumulators for 6 selections' }).getByRole('button', { name: 'Accumulator 2' }).click()
+  await expect(page.getByRole('article', { name: '6-selection accumulator, number 2' })).toBeVisible()
   await noSideways(page)
   await page.getByRole('group', { name: 'Accumulator size' }).getByRole('button', { name: /^30 selections/ }).click()
-  await expect(page.getByText('Not enough selections for 30 legs', { exact: true })).toBeVisible()
+  await expect(page.getByText('Not enough matches for 30 selections', { exact: true })).toBeVisible()
   await noSideways(page)
   await page.goto(`/results?date=${YESTERDAY}`)
   await expect(page.getByRole('row', { name: /Derby v Stoke/ })).toBeVisible()
@@ -335,17 +335,17 @@ test('at 320 and 375 px each accumulator in the history is a card that fits the 
     await page.goto('/tracker')
     const table = page.getByLabel('BetPredict accumulator history').locator('table')
     await expect(table.locator('tbody tr')).toHaveCount(50)
-    await table.getByRole('button', { name: /Show legs of ticket 1 of/ }).click()
+    await table.getByRole('button', { name: /Show selections of number 1 of/ }).click()
     const wide = await table.evaluate((t) => {
       const wrap = t.parentElement
       const right = wrap.getBoundingClientRect().right + 0.5
       return { scrolls: wrap.scrollWidth - wrap.clientWidth, cut: [...t.querySelectorAll('tbody td')].filter((d) => d.getBoundingClientRect().right > right).length }
     })
     expect(wide, `${width} px`).toEqual({ scrolls: 0, cut: 0 })
-    const size = table.getByText('10 legs · ticket 2', { exact: true })
+    const size = table.getByText('10 selections · no. 2', { exact: true })
     expect((await size.boundingBox()).height, `${width} px: one line`).toBeLessThan(32)
     await page.getByRole('button', { name: 'Mixed', exact: true }).click()
-    await expect(table.getByText('10 legs · batch 2 · ticket 2', { exact: true })).toBeVisible()
+    await expect(table.getByText('10 selections · batch 2 · no. 2', { exact: true })).toBeVisible()
     expect(await table.evaluate((t) => t.parentElement.scrollWidth - t.parentElement.clientWidth), `${width} px: mixed`).toBe(0)
   }
 })

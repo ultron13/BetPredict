@@ -13,7 +13,7 @@
 /** @param {number} m @param {number} n @param {{ convention?: 'margin' | 'overround' | string }} [options] @returns {number} */
 export function compoundedMargin(m, n, { convention = 'margin' } = {}) {
   if (!(Number.isFinite(m) && m >= 0 && m < 1)) throw new RangeError(`margin must be in [0, 1), got ${m}`)
-  if (!(Number.isInteger(n) && n >= 0)) throw new RangeError(`legs must be a whole number ≥ 0, got ${n}`)
+  if (!(Number.isInteger(n) && n >= 0)) throw new RangeError(`selections must be a whole number ≥ 0, got ${n}`)
   if (convention === 'margin') return 1 - (1 - m) ** n
   if (convention === 'overround') return 1 - (1 + m) ** -n
   throw new RangeError(`unknown convention ${convention}`)
@@ -35,7 +35,7 @@ export function impliedChance(prices) {
 export function kOfN(probs) {
   let d = [1]
   for (const p of probs) {
-    if (!(Number.isFinite(p) && p >= 0 && p <= 1)) throw new RangeError(`leg probability must be in [0, 1], got ${p}`)
+    if (!(Number.isFinite(p) && p >= 0 && p <= 1)) throw new RangeError(`selection probability must be in [0, 1], got ${p}`)
     const next = new Array(d.length + 1).fill(0)
     for (let k = 0; k < d.length; k++) {
       next[k] += d[k] * (1 - p)

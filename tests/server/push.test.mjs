@@ -55,7 +55,7 @@ describe('a run', () => {
     await person()
     expect(await run()).toMatchObject({ devices: 1, sent: 2 })
     expect(send.mock.calls[0]?.[1]).toEqual({ title: 'Arsenal v Chelsea', body: 'A match you follow starts at 13:00.', url: '/predictions?teams=followed', tag: 'matches' })
-    expect(send.mock.calls[1]?.[1]).toEqual({ title: "Today's accumulators are posted", body: '2 tickets. For information only, 18+.', url: '/accumulators', tag: 'tickets' })
+    expect(send.mock.calls[1]?.[1]).toEqual({ title: "Today's accumulators are posted", body: '2 in all. For information only, 18+.', url: '/accumulators', tag: 'tickets' })
     expect(await run()).toMatchObject({ sent: 0 })
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/fcm|Arsenal|example\.com/)
   })

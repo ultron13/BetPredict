@@ -14,11 +14,11 @@ describe('mixed tickets in the prompt', () => {
   it("gives each leg its day and says the ticket spans them; a day's ticket is unchanged", () => {
     const leg = { sport: 'football', market: 'Match Result', pick: 'Home', prob: 0.6, probFrom: 'model', backers: ['model'] }
     const mixed = accaPrompt({ size: 2, ticket: 1, combinedProb: 0.36, legs: [{ ...leg, home: 'A', away: 'B', date: '2026-12-22' }, { ...leg, home: 'C', away: 'D', date: '2026-12-23' }] })
-    expect(mixed).toContain('2-selection accumulator over 2 days (2026-12-22, 2026-12-23), ticket 1.')
+    expect(mixed).toContain('2-selection accumulator over 2 days (2026-12-22, 2026-12-23), number 1.')
     expect(mixed).toContain('1. 2026-12-22: A v B (football)')
     expect(mixed).toContain('2. 2026-12-23: C v D (football)')
     const day = accaPrompt({ size: 2, ticket: 1, combinedProb: 0.36, legs: [{ ...leg, home: 'A', away: 'B' }, { ...leg, home: 'C', away: 'D' }] })
-    expect(day).toContain('2-selection accumulator, ticket 1.')
+    expect(day).toContain('2-selection accumulator, number 1.')
     expect(day).toContain('1. A v B (football)')
   })
 

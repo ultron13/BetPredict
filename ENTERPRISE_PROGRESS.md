@@ -46,7 +46,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | "Leg" beside "selection", and ticket, slip and accumulator, are still mixed (the rest of U18, P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182, U21 (its button) and U22 in 183, U18's internal words and U20 in 184 | as reported |
+| 8 | U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182, U21 (its button) and U22 in 183, U18's internal words and U20 in 184, the rest of U18 in 185 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
 | 11 | Left from iteration 183: a break started from the terms, privacy or cookies page closes the dialog without a message, as those pages stay open during a break. Only once they are published (drafts show the break screen); fix with GO_LIVE 4.3 | read |
@@ -1562,6 +1562,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **One word for a bet and one for its parts (iteration 185, 2026-12-29; the rest of full review U18).**
+  - The same bet was an accumulator, a ticket and a slip, and its parts were selections and legs, often in one sentence. Now: *accumulator*
+    (*combo* on Combos) and *selection*, with "No. 2" for the second of a size. Code, stored data and links (`?ticket=2`) keep their names.
+  - Changed in `src/`, `shared/`, push notices, share titles, CSV headings (Legs → Number of selections or Selections, Ticket → Number), and
+    the prompts of the assistant and the AI summaries. Labels stored with past days are reworded when shown (`storedText`); AI summaries
+    already written are not. Administrators' pages and logs still say ticket.
+  - `tests/shared/wording.test.mjs` reads the text in `src/`, `shared/`, share pages and notices, and fails if a second word returns.
 - [x] **The device's theme, a theme setting on phones, and plain words (iteration 184, 2026-12-28; full review U18, U20).**
   - The site always opened dark, and at 375 px only the search could change it. It now follows `prefers-color-scheme`, also when the device
     changes, until one is chosen; *Theme* (Same as device, Light, Dark) stands in the menu under *Odds format*. `public/theme.js`, a blocking script,

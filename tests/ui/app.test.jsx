@@ -78,7 +78,7 @@ describe('App — live API', () => {
     })
     renderAt('/builder')
     expect(await screen.findByRole('heading', { level: 2, name: 'Your accumulator' })).toBeInTheDocument()
-    expect(screen.getByText(/Combined odds multiply the legs' prices/)).toBeInTheDocument()
+    expect(screen.getByText(/Combined odds multiply the selections' prices/)).toBeInTheDocument()
     expect(screen.getByRole('status', { name: 'Loading the matches to pick from' })).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: 'Loading predictions' })).toBeNull()
     release()

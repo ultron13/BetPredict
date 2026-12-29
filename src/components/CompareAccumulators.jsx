@@ -30,7 +30,7 @@ export default function CompareAccumulators({ slips, onClose }) {
   const name = (/** @type {number} */ i) => r.items[i].name
   /** @type {Array<[string, (s: ReturnType<typeof compareSlips>['items'][number]['summary'], i: number) => import('react').ReactNode]>} */
   const rows = [
-    ['Legs', (s) => s.legs],
+    ['Selections', (s) => s.legs],
     ['Combined odds', (s) => fmtOdds(s.combinedOdds)],
     ['Estimated chance', (s) => fmtChance(s.chance)],
     ['Chance band', (s) => s.riskBand ?? '—'],
@@ -120,7 +120,7 @@ export default function CompareAccumulators({ slips, onClose }) {
         </table>
       </TableScroll>
       <p className="acca-note">
-        “Both win” treats a selection in both accumulators as one event, and legs of the same match jointly; “If independent” multiplies the two chances as if they shared nothing.
+        “Both win” treats a selection in both accumulators as one event, and selections of the same match jointly; “If independent” multiplies the two chances as if they shared nothing.
         φ is the correlation between the two accumulators winning: 0 when independent, positive when they tend to win together, negative when one winning makes the other less likely.
         A dash means a chance cannot be estimated from the available data.
       </p>

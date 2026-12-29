@@ -30,14 +30,17 @@ describe('ACC-07 wording', () => {
 
 // Iteration 184 (review U18): words of ours that mean nothing to a visitor. In what a page can say, not in names or comments.
 const INSIDE = /\bslates?\b|\bledger\b|\bretained\b|\bredis\b|\bJSON\b|integration report|settlement run|\bprovider/i
-/** Text a component can show: JSX text, and strings with a space in them. @param {string} file */
-function shown(file, text = readFileSync(file, 'utf8')) {
+// Iteration 185: one word each. A bet is an accumulator (a combo when every selection of a match is in it), its parts are selections.
+const ONE_WORD = /\blegs?\b|\btickets?\b|\bslips?\b|\baccas?\b/i
+/** Text a component can show: JSX text, and strings with a space in them or a capital first. @param {string} file */
+function shown(file, text = readFileSync(file, 'utf8'), words = INSIDE) {
   /** @type {string[]} */
   const out = []
   const visit = (/** @type {import('typescript').Node} */ n) => {
     const isText = ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)
     const code = ts.isJsxAttribute(n.parent ?? n) && /^(?:className|id|key|href)$/.test(/** @type {import('typescript').JsxAttribute} */ (n.parent).name.getText())
-    if ((ts.isJsxText(n) || (isText && !code && / /.test(n.text))) && INSIDE.test(n.text)) out.push(n.text.replace(/\s+/g, ' ').trim())
+    const counted = ts.isCallExpression(n.parent ?? n) && /** @type {import('typescript').CallExpression} */ (n.parent).expression.getText() === 'plural' // plural(3, 'selection')
+    if ((ts.isJsxText(n) || (isText && !code && (counted || / |^[A-Z]/.test(n.text)))) && words.test(n.text)) out.push(n.text.replace(/\s+/g, ' ').trim())
     ts.forEachChild(n, visit)
   }
   ts.forEachChild(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX), visit)
@@ -55,5 +58,11 @@ describe('U18 plain words', () => {
     expect(checked.length).toBeGreaterThan(50)
     const hits = checked.flatMap((f) => shown(f).filter((t) => !/^Not JSON:|application\/json/.test(t)).map((t) => `${f.slice(ROOT.length + 1)}: ${t}`))
     expect(hits).toEqual([])
+  })
+  it('calls a bet an accumulator and its parts selections, in pages, share links and notices', () => {
+    expect(shown('x.jsx', "const legs = { label: 'Legs' }; const a = <p className=\"leg note\">{legs} ticket {`a ${n} leg`}{plural(n, 'slip')}</p>", ONE_WORD)).toEqual(['Legs', 'ticket', 'leg', 'slip'])
+    const checked = [...files(join(ROOT, 'src')), ...files(join(ROOT, 'shared')), join(ROOT, 'server/push-notices.mjs'), join(ROOT, 'server/share.mjs')].filter((f) => /\.m?jsx?$/.test(f) && !/[Aa]dmin/.test(f.slice(ROOT.length + 1)))
+    expect(checked.length).toBeGreaterThan(80)
+    expect(checked.flatMap((f) => shown(f, undefined, ONE_WORD).filter((t) => !/^[a-z]+(?:-[a-z]+)+$|^\[data-/.test(t)).map((t) => `${f.slice(ROOT.length + 1)}: ${t}`))).toEqual([])
   })
 })

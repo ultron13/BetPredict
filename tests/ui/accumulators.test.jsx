@@ -50,18 +50,18 @@ describe('Accumulators page', () => {
     const m = s.sports[0].matches.find((x) => x.id === leg0.matchId)
     Object.assign(m, { kickoffUtc: null, resultSource: { provider: null, competition: null, checkedAt: '2026-12-04T06:00:00Z' } })
     renderPage(s)
-    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
+    const card = screen.getByRole('article', { name: '6-selection accumulator, number 1' })
     expect(within(card).getAllByText('No result source').length).toBeGreaterThan(0)
     expect(within(card).getByText(/6 pending \(1 with no result source: it cannot be graded\)/)).toBeInTheDocument()
   })
   it('shows the 6-selection accumulator by default with its figures, AI summary and legs', async () => {
     const s = testSlate()
     const setParams = renderPage(s)
-    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
+    const card = screen.getByRole('article', { name: '6-selection accumulator, number 1' })
     expect(within(card).getByText('Six legs with one expert agreement.')).toBeInTheDocument()
     expect(within(card).getByText(/test-model/)).toBeInTheDocument()
     expect(within(card).getByText(chanceText(six(s).combinedProb))).toBeInTheDocument()
-    expect(within(card).getByText(`Strongest legs · Estimated chance ${riskBand(six(s).combinedProb).label} · every leg must win`)).toBeInTheDocument()
+    expect(within(card).getByText(`Strongest selections · Estimated chance ${riskBand(six(s).combinedProb).label} · every selection must win`)).toBeInTheDocument()
     // Expert-backed and expert + model agree: one leg each.
     expect(within(card).getAllByText('1 of 6', { selector: 'dd' })).toHaveLength(2)
     const rows = within(card).getAllByRole('row').slice(1)
@@ -87,11 +87,11 @@ describe('Accumulators page', () => {
     const s = testSlate()
     s.accumulators = s.accumulators.map((a) => (a.status === 'built' ? { ...a, legacy: true } : a))
     renderPage(s)
-    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
+    const card = screen.getByRole('article', { name: '6-selection accumulator, number 1' })
     expect(within(card).getByRole('note')).toHaveTextContent(/retired placeholder model/)
     // Estimated chance and fair odds both say so (live 2026-12-13: fair odds read a bare "—").
     expect(within(card).getAllByText('Not available', { selector: 'dd' }).map((dd) => dd.previousSibling.textContent)).toEqual(['Estimated chance', 'Fair odds'])
-    expect(within(card).getByText('Strongest legs · Chance band not available · every leg must win')).toBeInTheDocument()
+    expect(within(card).getByText('Strongest selections · Chance band not available · every selection must win')).toBeInTheDocument()
     expect(within(card).queryByText(chanceText(six(s).combinedProb))).toBeNull()
     expect(within(card).queryByText('Six legs with one expert agreement.')).toBeNull()
     expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull() // no per-leg chances
@@ -104,7 +104,7 @@ describe('Accumulators page', () => {
 
   it('explains a size the slate could not fill', () => {
     renderPage(testSlate(), { size: 13 })
-    expect(screen.getByText('Not enough selections for 13 legs')).toBeInTheDocument()
+    expect(screen.getByText('Not enough matches for 13 selections')).toBeInTheDocument()
     expect(screen.getByText(/Only 8 matches had a selection/)).toBeInTheDocument()
   })
 
@@ -122,7 +122,7 @@ describe('Accumulators page', () => {
     const s = testSlate()
     s.accumulatorsMeta = { builtAt: '2026-12-14T17:06:00Z', provisional: true, ai: { status: 'skipped', count: 0 } }
     renderPage(s, { size: 8 })
-    expect(screen.getByText(/AI summary not written yet: it comes with the final tickets, posted at midnight/)).toBeInTheDocument()
+    expect(screen.getByText(/AI summary not written yet: it comes with the final accumulators, posted at midnight/)).toBeInTheDocument()
     expect(screen.queryByText('No AI summary was generated for this accumulator.')).toBeNull()
   })
 
@@ -149,8 +149,8 @@ describe('Accumulators page', () => {
     expect(screen.getByText('No AI summary was generated for this accumulator.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'AI summary' })).toBeNull()
     const record = screen.getByRole('region', { name: 'Track record' })
-    expect(within(record).getByText('6 legs')).toBeInTheDocument()
-    expect(within(record).getByText('2 legs')).toBeInTheDocument()
+    expect(within(record).getByText('6 selections')).toBeInTheDocument()
+    expect(within(record).getByText('2 selections')).toBeInTheDocument()
     // Built from 8 matches: sizes 2, 4, 5, 6 and 8.
     expect(within(record).getAllByText('Not settled yet')).toHaveLength(5)
   })
@@ -216,7 +216,7 @@ describe('Accumulators page', () => {
 
   it('a link to a ticket that is not here says which one is shown', () => {
     renderPage(testSlate(), { size: 6, ticket: 19 })
-    expect(screen.getByText('Ticket 19 is not here. This is ticket 1.')).toBeInTheDocument()
+    expect(screen.getByText('Accumulator No. 19 is not here. This is No. 1.')).toBeInTheDocument()
     cleanup()
     renderPage(testSlate(), { size: 6, ticket: 1 })
     expect(screen.queryByText(/is not here/)).toBeNull()
@@ -254,35 +254,35 @@ describe('Accumulators page', () => {
     const go = vi.fn()
     const setParams = renderPage(s, { ticket: 2, slip, go })
 
-    const bar = screen.getByRole('group', { name: 'Tickets for 6 selections' })
+    const bar = screen.getByRole('group', { name: 'Accumulators for 6 selections' })
     expect(within(bar).getAllByRole('button')).toHaveLength(sixes.length)
-    expect(within(bar).getByRole('button', { name: 'Ticket 2' })).toHaveAttribute('aria-pressed', 'true')
-    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 2' })
+    expect(within(bar).getByRole('button', { name: 'Accumulator 2' })).toHaveAttribute('aria-pressed', 'true')
+    const card = screen.getByRole('article', { name: '6-selection accumulator, number 2' })
     const firstCells = within(card).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[1].textContent.trim())
     expect(firstCells).toEqual(second.legs.map((l) => `Football ${l.home} v ${l.away}`))
-    expect(within(card).getByText(/No AI summary for this ticket/)).toBeInTheDocument()
+    expect(within(card).getByText(/No AI summary for this accumulator/)).toBeInTheDocument()
     expect(within(card).getByRole('list', { name: 'Sport mix' })).toHaveTextContent('×6')
 
-    await userEvent.click(within(bar).getByRole('button', { name: 'Ticket 3' }))
+    await userEvent.click(within(bar).getByRole('button', { name: 'Accumulator 3' }))
     expect(setParams).toHaveBeenCalledWith({ ticket: '3' })
-    await userEvent.click(within(bar).getByRole('button', { name: 'Ticket 1' }))
+    await userEvent.click(within(bar).getByRole('button', { name: 'Accumulator 1' }))
     expect(setParams).toHaveBeenCalledWith({ ticket: null })
 
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await userEvent.click(within(card).getByRole('button', { name: 'Copy selections' }))
     expect(writeText).toHaveBeenCalledWith(selectionsText(second, '2026-12-04'))
-    expect(selectionsText(second, '2026-12-04').split('\n')[0]).toContain('ticket 2 · Fri 4 Dec')
-    expect(selectionsText(second).split('\n')[0]).toContain('ticket 2')
+    expect(selectionsText(second, '2026-12-04').split('\n')[0]).toContain('accumulator, number 2 · Fri 4 Dec')
+    expect(selectionsText(second).split('\n')[0]).toContain('accumulator, number 2')
     expect(selectionsText(second).split('\n').at(-1)).toBe('An estimate, not a guarantee. 18+.') // iteration 179
 
     await userEvent.click(within(card).getByRole('button', { name: /Open in builder/ }))
     const [legs, label] = slip.loadLegs.mock.calls[0]
-    expect(label).toBe('BetPredict 6-selection · ticket 2')
+    expect(label).toBe('BetPredict 6-selection · no. 2')
     expect(legs.map((l) => l.matchId)).toEqual(second.legs.map((l) => l.matchId))
     expect(go).toHaveBeenCalledWith('/builder')
     await userEvent.click(within(card).getByRole('button', { name: /Track as placed/ }))
-    expect(slip.track.mock.calls[0][1]).toMatch(/^BetPredict 6-selection · ticket 2 · /)
+    expect(slip.track.mock.calls[0][1]).toMatch(/^BetPredict 6-selection · no. 2 · /)
     expect(slip.track.mock.calls[0][0].map((l) => l.matchId)).toEqual(second.legs.map((l) => l.matchId))
   })
 
@@ -294,12 +294,12 @@ describe('Accumulators page', () => {
     const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: ms }])
     s.accumulators = buildAccumulators(s)
     renderPage(s, { ticket: 9 })
-    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
-    expect(screen.queryByRole('group', { name: 'Tickets for 6 selections' })).toBeNull()
-    expect(screen.getByText(/1 of 6 tickets: only 6 qualifying matches/)).toBeInTheDocument()
+    const card = screen.getByRole('article', { name: '6-selection accumulator, number 1' })
+    expect(screen.queryByRole('group', { name: 'Accumulators for 6 selections' })).toBeNull()
+    expect(screen.getByText(/1 of 6 accumulators: only 6 qualifying matches/)).toBeInTheDocument()
     // Estimated chance and fair odds both say so (live 2026-12-13: fair odds read a bare "—").
     expect(within(card).getAllByText('Not available', { selector: 'dd' }).map((dd) => dd.previousSibling.textContent)).toEqual(['Estimated chance', 'Fair odds'])
-    expect(within(card).getByText(/6 of 6 legs are expert picks with no probability estimate/)).toBeInTheDocument()
+    expect(within(card).getByText(/6 of 6 selections are expert picks with no probability estimate/)).toBeInTheDocument()
     expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull()
     expect(selectionsText(six(s))).not.toMatch(/estimated chance/)
   })
@@ -310,9 +310,9 @@ describe('IMP-11 the Accumulators page says when the day\'s tickets were posted'
     const s = testSlate()
     renderPage(s)
     const n = s.accumulators.filter((a) => a.status === 'built').length
-    const note = screen.getByText(/tickets posted/)
-    expect(note).toHaveTextContent(`${n} tickets posted ${new Date('2026-12-04T06:00:00Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)
-    expect(note).toHaveTextContent('New tickets are posted every day at midnight')
+    const note = screen.getByText(/accumulators posted/)
+    expect(note).toHaveTextContent(`${n} accumulators posted ${new Date('2026-12-04T06:00:00Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)
+    expect(note).toHaveTextContent('New accumulators are posted every day at midnight')
   })
 })
 
@@ -330,12 +330,12 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     const setDate = vi.fn()
     const setParams = renderPage(s, { query: { view: 'mixed' }, extra: { today: '2026-12-04', days: ['2026-12-05', '2026-12-06'], upcoming: [], setDate, aheadSlates: new Map([['2026-12-05', tomorrow]]) } })
     expect(screen.getByRole('button', { name: /^Mixed/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(/Mixed tickets over/)).toHaveTextContent('batch 2 of 2')
-    expect(screen.getByText(/Mixed tickets over/)).toHaveTextContent('3 new since the last batch')
+    expect(screen.getByText(/Mixed accumulators over/)).toHaveTextContent('batch 2 of 2')
+    expect(screen.getByText(/Mixed accumulators over/)).toHaveTextContent('3 new since the last batch')
     expect(screen.getAllByRole('cell', { name: /^Sat 5 Dec/ }).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/of 6 tickets/)).toBeNull() // mixed batches hold 3 a size
+    expect(screen.queryByText(/of 6 accumulators/)).toBeNull() // mixed batches hold 3 a size
     // A batch posted before mixed summaries (no AI record): said as such, not as a failure.
-    expect(screen.getByText('This mixed ticket was posted before mixed tickets were summarised by the AI.')).toBeInTheDocument()
+    expect(screen.getByText('This mixed accumulator was posted before mixed accumulators were summarised by the AI.')).toBeInTheDocument()
     expect(screen.queryByText('No AI summary was generated for this accumulator.')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Batch 1' }))
     expect(setParams).toHaveBeenLastCalledWith({ batch: '1', size: null, ticket: null })
@@ -354,7 +354,7 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(setParams).toHaveBeenLastCalledWith({ size: null, ticket: null, view: 'mixed', batch: null })
     cleanup()
     renderPage(s, { query: { view: 'mixed' }, extra })
-    expect(screen.getByText('No mixed tickets yet')).toBeInTheDocument()
+    expect(screen.getByText('No mixed accumulators yet')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Mixed/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: /^Today/ })).toBeEnabled()
   })
@@ -382,7 +382,7 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(screen.getAllByText(/free AI allowance/).length).toBeGreaterThan(0)
     cleanup()
     renderPage(s, { query: { view: 'mixed', size: '6' }, extra })
-    expect(screen.getAllByText(/mixed summaries are written for ticket 1 of the smallest sizes/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/mixed summaries are written for No\. 1 of the smallest sizes/).length).toBeGreaterThan(0)
   })
 
   it('tracks every leg of a mixed ticket, including those on later days, and then shows it as tracked', async () => {
@@ -412,7 +412,7 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     const early = screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })
     expect(within(early).getByRole('button', { name: /Track as placed/ })).toBeDisabled()
     expect(within(early).getByRole('button', { name: /Open in builder/ })).toBeDisabled()
-    expect(within(early).getByText(`${later} of ${acca.size} selections are not found yet on their day's predictions, so the ticket cannot be opened or tracked whole.`)).toBeInTheDocument()
+    expect(within(early).getByText(`${later} of ${acca.size} selections are not found yet on their day's predictions, so the accumulator cannot be opened or tracked whole.`)).toBeInTheDocument()
     rerender(view(slip))
     const card = screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })
     expect(within(card).queryByText(/not found yet/)).toBeNull()
@@ -443,17 +443,17 @@ describe('a posted ticket whose two legs became one match', () => {
     const other = acca.legs.findIndex((l) => l.matchId !== first.matchId)
     acca.legs[other] = { ...acca.legs[other], matchId: 'old-listing', home: 'Old Home', away: 'Old Away' }
     renderPage(s)
-    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
+    const card = screen.getByRole('article', { name: '6-selection accumulator, number 1' })
     expect(within(card).queryByText(/Old Home/)).toBeNull()
     expect(within(card).getAllByText(new RegExp(`${target.home} v ${target.away}`))).toHaveLength(2)
-    expect(within(card).getByRole('note')).toHaveTextContent('1 match has more than one leg')
+    expect(within(card).getByRole('note')).toHaveTextContent('1 match has more than one selection')
     const text = selectionsText(acca, '2026-12-04', [s])
     expect(text).not.toMatch(/Old Home/)
     expect(text.split('\n')[other + 1]).toContain(`${target.home} v ${target.away}`)
   })
   it('says nothing when every leg is its own match', () => {
     renderPage(testSlate())
-    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
-    expect(within(card).queryByText(/more than one leg/)).toBeNull()
+    const card = screen.getByRole('article', { name: '6-selection accumulator, number 1' })
+    expect(within(card).queryByText(/more than one selection/)).toBeNull()
   })
 })

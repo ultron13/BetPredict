@@ -159,7 +159,7 @@ describe('FeaturedAccaPanel', () => {
     const panel = screen.getByRole('region', { name: 'BetPredict accumulator' })
     expect(panel).toHaveTextContent('Estimated chanceNot available')
     expect(panel).toHaveTextContent('Fair oddsNot available')
-    expect(panel).toHaveTextContent(`${acca.unestimatedLegs} of 2 legs are expert picks with no probability estimate, so the chance is not shown rather than guessed.`)
+    expect(panel).toHaveTextContent(`${acca.unestimatedLegs} of 2 selections are expert picks with no probability estimate, so the chance is not shown rather than guessed.`)
   })
 
   it('shows no such note when every leg has an estimate', () => {
@@ -264,7 +264,7 @@ describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
     const { unmount } = render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
     expect(within(screen.getByRole('list', { name: 'Latest saved accumulators' })).getAllByRole('listitem')).toHaveLength(DASH_SAVED)
     expect(screen.getByText('(5)')).toBeInTheDocument()
-    expect(screen.getAllByText(/not every leg has a price/)).toHaveLength(DASH_SAVED)
+    expect(screen.getAllByText(/not every selection has a price/)).toHaveLength(DASH_SAVED)
     unmount()
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([entry(1, '2026-12-04T09:00:00.000Z')]))
     render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
@@ -697,18 +697,18 @@ describe('IMP-11 today\'s tickets are posted on the Overview', () => {
     const s = accaSlate()
     s.accumulatorsMeta = { builtAt: '2026-12-03T22:01:00Z' }
     render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
-    const line = screen.getByText(/tickets? posted/)
+    const line = screen.getByText(/accumulators? posted/)
     const n = s.accumulators.filter((a) => a.status === 'built').length
-    expect(line).toHaveTextContent(`${n} ticket${n === 1 ? '' : 's'} posted ${new Date('2026-12-03T22:01:00Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)
-    expect(line).toHaveTextContent('New tickets are posted every day at midnight Johannesburg time (22:00 your time).')
+    expect(line).toHaveTextContent(`${n} accumulator${n === 1 ? '' : 's'} posted ${new Date('2026-12-03T22:01:00Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)
+    expect(line).toHaveTextContent('New accumulators are posted every day at midnight Johannesburg time (22:00 your time).')
     expect(line.querySelector('time')).toHaveAttribute('dateTime', '2026-12-03T22:01:00Z')
   })
 
   it('IMP-11-6 with no tickets for the date it says when the next ones are posted, not a time that never happened', () => {
     const s = slate(D)
     render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
-    expect(screen.getByText(/No tickets posted for this date/)).toHaveTextContent('No tickets posted for this date. New tickets are posted every day at midnight Johannesburg time (22:00 your time).')
-    expect(screen.queryByText(/tickets? posted \d/)).toBeNull()
+    expect(screen.getByText(/No accumulators posted for this date/)).toHaveTextContent('No accumulators posted for this date. New accumulators are posted every day at midnight Johannesburg time (22:00 your time).')
+    expect(screen.queryByText(/accumulators? posted \d/)).toBeNull()
   })
 })
 
@@ -744,7 +744,7 @@ describe('TicketsPosted names whose midnight it means (live 2026-12-14: Tokyo re
   it('says it in the posted and provisional lines (tests run in UTC)', () => {
     const s = { accumulators: [{ status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-13T22:06:00Z' } }
     expect(render(<TicketsPosted slate={s} />).container.textContent).toMatch(/every day at midnight Johannesburg time \(22:00 your time\)\.$/)
-    expect(render(<TicketsPosted slate={{ ...s, accumulatorsMeta: { ...s.accumulatorsMeta, provisional: true } }} />).container.textContent).toMatch(/final tickets are posted at midnight Johannesburg time \(22:00 your time\)\.$/)
+    expect(render(<TicketsPosted slate={{ ...s, accumulatorsMeta: { ...s.accumulatorsMeta, provisional: true } }} />).container.textContent).toMatch(/final accumulators are posted at midnight Johannesburg time \(22:00 your time\)\.$/)
   })
 })
 
@@ -752,9 +752,9 @@ describe('TicketsPosted says why the day\'s tickets were rebuilt (2026-12-13)', 
   it('names the reason and when the replaced tickets were posted', () => {
     const base = { accumulators: [{ status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-13T15:29:00Z' } }
     const text = (meta) => render(<TicketsPosted slate={{ ...base, accumulatorsMeta: { ...base.accumulatorsMeta, ...meta } }} />).container.textContent
-    expect(text({ rebuilt: { reason: 'invalid', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/Rebuilt then: a ticket held a match no longer listed, or one match twice \(first posted .+\)\. New tickets are posted every day at midnight Johannesburg time \(22:00 your time\)\.$/)
+    expect(text({ rebuilt: { reason: 'invalid', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/Rebuilt then: an accumulator held a match no longer listed, or one match twice \(first posted .+\)\. New accumulators are posted every day at midnight Johannesburg time \(22:00 your time\)\.$/)
     expect(text({ rebuilt: { reason: 'excluded', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/we took off the site/)
-    expect(text({ rebuilt: { reason: 'other', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/a published ticket was found to be wrong/)
+    expect(text({ rebuilt: { reason: 'other', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/a published accumulator was found to be wrong/)
     expect(text({})).not.toMatch(/Rebuilt/)
   })
 })
