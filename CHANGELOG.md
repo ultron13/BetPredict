@@ -10,6 +10,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- Changing your email address either happens or does not: a change cut off half-way no longer keeps the new address from being used.
 - *Results*, *Performance* and *Data sources* no longer ask for a script file that does not exist when opened directly.
 - *Service status* sees that results are being graded on a server that updates itself; it said "no answer yet" there.
 - One word each: a bet is an *accumulator* (a *combo* on the Combos page) and its parts are *selections*. Pages, the assistant, share links, phone

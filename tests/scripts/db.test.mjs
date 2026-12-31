@@ -2,7 +2,7 @@
 // in-memory double and against the Redis adapter over a fake node-redis client (which is
 // itself backed by the double), so both adapters honour one behaviour.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { createDb, memoryKv, redisKv, SETTINGS, MAX_MESSAGES, SESSION_TTL_SECONDS, hashToken, MAX_SAVED_PER_USER, SET_IF_VER_LUA } from '../../scripts/lib/db.mjs'
+import { createDb, memoryKv, redisKv, SETTINGS, MAX_MESSAGES, SESSION_TTL_SECONDS, hashToken, MAX_SAVED_PER_USER, SET_IF_VER_LUA, COMMIT_IF_VER_LUA } from '../../scripts/lib/db.mjs'
 import { migrate, MIGRATIONS } from '../../scripts/migrate.mjs'
 
 /** A minimal node-redis v4 lookalike over the in-memory kv, to exercise redisKv's mapping. */
@@ -18,8 +18,16 @@ function fakeRedisClient() {
     zRemRangeByScore: (k, a, b) => m.zRemByScore(k, a, b),
     zRange: (k, a, b, o) => { if (!o?.REV) throw new Error('only REV is used'); return m.zRangeRev(k, a, b) },
     zCard: (k) => m.zCard(k),
-    // EVAL of SET_IF_VER_LUA, emulated (the real script runs in the Redis integration test).
+    // EVAL of the two scripts, emulated (the real ones run in the Redis integration test).
     eval: async (script, { keys, arguments: a }) => {
+      if (script === COMMIT_IF_VER_LUA) {
+        const ops = keys.slice(2).map((k, i) => {
+          const [op, x, y] = a.slice(2 + i * 3, 5 + i * 3)
+          return op === 'set' ? [op, k, x, y ? { ttlSec: Number(y) } : {}] : op === 'zAdd' ? [op, k, Number(x), y] : op === 'zRem' ? [op, k, x] : [op, k]
+        })
+        const r = await m.commitIfVer(keys[0], Number(a[0]), ops, a[1] ? { key: keys[1], value: a[1] } : undefined)
+        return { ok: 1, missing: 0, stale: -1, taken: -2 }[r]
+      }
       if (script !== SET_IF_VER_LUA) throw new Error('unexpected script')
       const r = await m.setJsonIfVer(keys[0], Number(a[0]), a[1], keys[1], Number(a[2]), a[3])
       return r === 'ok' ? 1 : r === 'missing' ? 0 : -1
@@ -142,6 +150,42 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       await Promise.all([db.deleteUser(u.id), db2.updateUser(u.id, { email: 'late@b.co' })])
       expect(await db.getUser(u.id)).toBeNull()
       expect(await kv.get('user:email:late@b.co')).toBeNull()
+    })
+    it('a change of address whose write fails holds neither address (iteration 187)', async () => {
+      const u = await db.createUser({ email: 'old@b.co', passwordHash: 'h' })
+      // Only the claims and reads work: whatever stores the account fails, and so does giving a claim back.
+      const broken = /** @type {typeof kv} */ (new Proxy(kv, {
+        get: (t, k) => {
+          const f = /** @type {unknown} */ (Reflect.get(t, k))
+          if (['batch', 'set', 'del', 'zAdd', 'setJsonIfVer', 'commitIfVer'].includes(String(k))) return async () => { throw new Error('redis gone') }
+          return typeof f === 'function' ? f.bind(t) : f
+        },
+      }))
+      await expect(createDb(broken, { log: { warn } }).updateUser(u.id, { email: 'new@b.co' })).rejects.toThrow('redis gone')
+      expect(await db.getUserByEmail('old@b.co')).toMatchObject({ id: u.id })
+      expect(await db.createUser({ email: 'new@b.co', passwordHash: 'h' })).toMatchObject({ email: 'new@b.co' })
+    })
+    it('an account deleted while its address is being changed leaves neither address held (iteration 187)', async () => {
+      const u = await db.createUser({ email: 'old@b.co', passwordHash: 'h' })
+      const acca = await db.saveAccumulator(u.id, { name: 'one', legs: [], stake: 10 })
+      // Another process changes the address after the deletion has read the account.
+      let moved = false
+      const slow = /** @type {typeof kv} */ (new Proxy(kv, {
+        get: (t, k) => {
+          const f = /** @type {unknown} */ (Reflect.get(t, k))
+          if (k === 'zRangeRev') return async (/** @type {[string, number, number]} */ ...a) => {
+            if (!moved) { moved = true; await db.updateUser(u.id, { email: 'new@b.co', excludedUntil: new Date(Date.now() + 86_400_000).toISOString() }) }
+            return t.zRangeRev(...a)
+          }
+          return typeof f === 'function' ? f.bind(t) : f
+        },
+      }))
+      expect(await createDb(slow, { log: { warn } }).deleteUser(u.id)).toBe(true)
+      expect(await db.getUser(u.id)).toBeNull()
+      expect(await db.listUsers()).toEqual([])
+      expect(await kv.get(`acca:${acca.id}`)).toBeNull()
+      for (const e of ['old@b.co', 'new@b.co']) expect(await kv.get(`user:email:${e}`)).toBeNull()
+      expect(await db.emailExclusion('new@b.co')).not.toBeNull() // the break started meanwhile is kept
     })
     it('an address its account has left signs nobody in', async () => {
       const u = await db.createUser({ email: 'now@b.co', passwordHash: 'h' })
@@ -484,7 +528,7 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       // The connection drops part-way: the first three single deletes go through, then nothing does.
       let dels = 0
       const lost = () => { throw new Error('connection lost') }
-      const failing = createDb({ ...kv, del: (k) => (++dels > 3 ? lost() : kv.del(k)), zRem: lost, batch: async () => lost() }, { log: { warn } })
+      const failing = createDb({ ...kv, del: (k) => (++dels > 3 ? lost() : kv.del(k)), zRem: lost, commitIfVer: async () => lost() }, { log: { warn } })
       await expect(failing.deleteUser(u.id)).rejects.toThrow('connection lost')
       expect(await db.getUser(u.id)).not.toBeNull()
       expect(await db.getUserByEmail('del@example.com')).not.toBeNull()

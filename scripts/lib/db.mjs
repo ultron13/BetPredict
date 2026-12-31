@@ -6,7 +6,7 @@
 //
 // Key schema (version in `schema:version`, raised by scripts/migrate.mjs):
 //   user:{id}                 JSON user { id, email (lower-case), passwordHash, role, mfa?, mfaPending?, createdAt, updatedAt }
-//   user:email:{email}        user id (unique index, claimed with SET NX)
+//   user:email:{email}        user id (unique index, claimed with SET NX at sign-up, in one step with the account later)
 //   users:index               zset createdAt → user id
 //   users:lastused            zset time of the last sign-in → user id (iteration 138; the first daily check, where none is recorded)
 //   session:{sha256(token)}   JSON { userId, createdAt, expiresAt }, Redis TTL = session life
@@ -44,7 +44,8 @@ import { makeLimit } from '../../shared/spend-limit.mjs'
 /** @typedef {{ ttlSec?: number }} TtlOpts */
 /**
  * The key-value commands the database uses, on Redis (`redisKv`) or in memory (`memoryKv`).
- * `batch` and `setJsonIfVer` are optional: without them writes run one by one.
+ * `batch` and `setJsonIfVer` are optional: without them writes run one by one. `commitIfVer` makes all of
+ * `ops` in one step, or none: only if the record `k` is still at write `expectVer` and the `claim`ed key is free or its own.
  * @typedef {{
  *   get(k: string): Promise<string | null>,
  *   mGet(keys: string[]): Promise<(string | null)[]>,
@@ -59,6 +60,7 @@ import { makeLimit } from '../../shared/spend-limit.mjs'
  *   zIncrBy(k: string, by: number, member: string): Promise<number>,
  *   zEntries(k: string): Promise<{ member: string, score: number }[]>,
  *   batch?(ops: BatchOp[]): Promise<void>,
+ *   commitIfVer(k: string, expectVer: number, ops: BatchOp[], claim?: { key: string, value: string }): Promise<'ok' | 'missing' | 'stale' | 'taken'>,
  *   setJsonIfVer?(k: string, expectVer: number, json: string, index: string, score: number, member: string): Promise<'ok' | 'missing' | 'stale'>,
  * }} Kv
  */
@@ -203,6 +205,14 @@ export function memoryKv() {
       WRITE.zAdd(index, score, member)
       return 'ok'
     },
+    async commitIfVer(k, expectVer, ops, claim) {
+      const cur = live(k)
+      if (!cur) return 'missing'
+      if ((JSON.parse(cur.v).ver ?? 0) !== expectVer) return 'stale'
+      if (claim && (live(claim.key)?.v ?? claim.value) !== claim.value) return 'taken'
+      for (const o of ops) apply(o)
+      return 'ok'
+    },
     /** @param {string} k */
     async get(k) { return live(k)?.v ?? null },
     /** @param {string[]} keys */
@@ -256,6 +266,36 @@ redis.call('SET', KEYS[1], ARGV[2])
 redis.call('ZADD', KEYS[2], ARGV[3], ARGV[4])
 return 1`
 
+// Iteration 187: several writes in one server-side step, only if the record (KEYS[1]) is still at write
+// ARGV[1] and, with ARGV[2] set, KEYS[2] is free or holds it. Then one key from KEYS[3] for each write, with
+// three arguments: its name and two values. 1 written, 0 no such record, -1 stale, -2 held by another.
+export const COMMIT_IF_VER_LUA = `
+local cur = redis.call('GET', KEYS[1])
+if not cur then return 0 end
+local ver = cjson.decode(cur)['ver']
+if type(ver) ~= 'number' then ver = 0 end
+if ver ~= tonumber(ARGV[1]) then return -1 end
+if ARGV[2] ~= '' then
+  local held = redis.call('GET', KEYS[2])
+  if held and held ~= ARGV[2] then return -2 end
+end
+for i = 3, #KEYS do
+  local n = (i - 3) * 3 + 3
+  local op, a, b = ARGV[n], ARGV[n + 1], ARGV[n + 2]
+  if op == 'set' and b ~= '' then redis.call('SET', KEYS[i], a, 'EX', b)
+  elseif op == 'set' then redis.call('SET', KEYS[i], a)
+  elseif op == 'del' then redis.call('DEL', KEYS[i])
+  elseif op == 'zAdd' then redis.call('ZADD', KEYS[i], a, b)
+  elseif op == 'zRem' then redis.call('ZREM', KEYS[i], a) end
+end
+return 1`
+/** COMMIT_IF_VER_LUA's three arguments for a write. @param {BatchOp} o @returns {string[]} */
+const commitArgs = (o) => {
+  if (o[0] === 'set') return ['set', o[2], o[3]?.ttlSec ? String(o[3].ttlSec) : '']
+  if (o[0] === 'zAdd') return ['zAdd', String(o[2]), o[3]]
+  return [o[0], o[0] === 'zRem' ? o[2] : '', '']
+}
+
 /**
  * Adapter over a node-redis v4 client.
  * @param {import('./store.mjs').RedisClient} c
@@ -266,6 +306,13 @@ export function redisKv(c) {
     async setJsonIfVer(k, expectVer, json, index, score, member) {
       const r = Number(await c.eval(SET_IF_VER_LUA, { keys: [k, index], arguments: [String(expectVer), json, String(score), member] }))
       return r === 1 ? 'ok' : r === 0 ? 'missing' : 'stale'
+    },
+    async commitIfVer(k, expectVer, ops, claim) {
+      const r = Number(await c.eval(COMMIT_IF_VER_LUA, {
+        keys: [k, claim?.key ?? k, ...ops.map((o) => o[1])],
+        arguments: [String(expectVer), claim?.value ?? '', ...ops.flatMap(commitArgs)],
+      }))
+      return r === 1 ? 'ok' : r === 0 ? 'missing' : r === -2 ? 'taken' : 'stale'
     },
     get: (k) => c.get(k),
     mGet: (keys) => (keys.length ? c.mGet(keys) : Promise.resolve([])),
@@ -431,50 +478,36 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
    */
   const updateUser = (id, patch = {}) => withLock(`user:${id}`, async () => {
     if ('id' in patch && patch.id !== id) throw invalid('a user id cannot change')
-    let claimed = '' // the new address, once its index entry is this account's
     for (let attempt = 0; ; attempt++) {
       const user = await getUser(id)
-      if (!user) return releaseEmail(claimed, id)
+      if (!user) return null
       const next = nextUser(user, patch)
       const moved = next.email !== user.email
-      if (moved && !claimed) claimed = await claimEmail(user, next.email)
-      const keep = moved ? keepExclusion(user) : []
-      if (keep.length) await batch(keep)
+      if (moved) {
+        // An address kept by a break is refused, unless the account's own break lasts as long
+        // (it is going back to its old address).
+        const until = await emailExclusion(next.email)
+        if (until && until > (activeExclusion(user) ?? '')) throw new DbError('email_excluded', 'that email is on a self-exclusion break')
+      }
       const ver = user.ver ?? 0
       next.ver = ver + 1
-      const out = kv.setJsonIfVer
-        ? await kv.setJsonIfVer(`user:${id}`, ver, JSON.stringify(next), 'users:index', Date.parse(user.createdAt), id)
-        : (await writeJson(`user:${id}`, next), 'ok')
-      if (out === 'missing') return releaseEmail(claimed, id)
+      // The account, its new address, its old one and a break kept with that one change together or
+      // not at all (iteration 187): with the address claimed first, a write that failed kept it.
+      const key = `user:email:${next.email}`
+      const out = await kv.commitIfVer(`user:${id}`, ver, [
+        setJson(`user:${id}`, next), ['zAdd', 'users:index', Date.parse(user.createdAt), id],
+        ...(moved ? [/** @type {BatchOp} */ (['set', key, id]), /** @type {BatchOp} */ (['del', `user:email:${user.email}`]), ...keepExclusion(user)] : []),
+      ], moved ? { key, value: id } : undefined)
+      if (out === 'missing') return null
+      if (out === 'taken') throw new DbError('email_taken', 'that email is already registered')
       if (out === 'ok') {
-        if (moved) await kv.del(`user:email:${user.email}`)
         // A disabled account is signed out everywhere at once.
         if (next.disabled && !user.disabled) await revokeUserSessions(id)
         return next
       }
-      if (attempt >= 4) {
-        await releaseEmail(claimed, id)
-        throw new DbError('conflict', 'too many concurrent edits; try again')
-      }
+      if (attempt >= 4) throw new DbError('conflict', 'too many concurrent edits; try again')
     }
   })
-  /**
-   * Take the index entry of `email` for this account, or throw. An address kept by a break is
-   * refused, unless the account's own break lasts as long (it is going back to its old address).
-   * @param {DbUser} user @param {string} email
-   */
-  async function claimEmail(user, email) {
-    const until = await emailExclusion(email)
-    if (until && until > (activeExclusion(user) ?? '')) throw new DbError('email_excluded', 'that email is on a self-exclusion break')
-    const key = `user:email:${email}`
-    if (!(await kv.setNX(key, user.id)) && (await kv.get(key)) !== user.id) throw new DbError('email_taken', 'that email is already registered')
-    return email
-  }
-  /** Give back an address claimed for a change that did not happen. @param {string} email @param {string} id */
-  async function releaseEmail(email, id) {
-    if (email && (await getUser(id))?.email !== email) await kv.del(`user:email:${email}`)
-    return null
-  }
   /** The account with `patch` applied and checked. @param {DbUser} user @param {UserPatch} patch @returns {DbUser} */
   function nextUser(user, patch) {
     /** @type {DbUser} */
@@ -556,20 +589,27 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   }
   /** @param {string} id */
   async function deleteUser(id) {
-    const user = await getUser(id)
-    if (!user) return false
-    // Every key gathered first, then one transaction (B-18): a failure part-way left the user
-    // half deleted, with the email still claimed.
-    const pushIds = await kv.zRangeRev(`user:${id}:push`, 0, -1)
-    const keys = [
-      ...(await kv.zRangeRev(`user:${id}:sessions`, 0, -1)).map((h) => `session:${h}`),
-      ...(await kv.zRangeRev(`user:${id}:accas`, 0, -1)).map((a) => `acca:${a}`),
-      ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
-      ...pushIds.map((d) => `push:device:${d}`), `user:${id}:push`,
-      `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:${id}:mfafail`, `user:email:${user.email}`, `user:${id}`,
-    ]
-    await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ...pushIds.map((d) => /** @type {BatchOp} */ (['zRem', 'push:index', d])), ['zRem', 'users:index', id], ['zRem', 'users:lastused', id], ...keepExclusion(user)])
-    return true
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const user = await getUser(id)
+      if (!user) return false
+      // Every key gathered first, then one step (B-18): a failure part-way left the user half deleted,
+      // with the email still claimed. Read again if the account changed meanwhile (iteration 187): its
+      // new address stayed held by an account that was gone, and a break just started was lost.
+      const pushIds = await kv.zRangeRev(`user:${id}:push`, 0, -1)
+      const keys = [
+        ...(await kv.zRangeRev(`user:${id}:sessions`, 0, -1)).map((h) => `session:${h}`),
+        ...(await kv.zRangeRev(`user:${id}:accas`, 0, -1)).map((a) => `acca:${a}`),
+        ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
+        ...pushIds.map((d) => `push:device:${d}`), `user:${id}:push`,
+        `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:${id}:mfafail`, `user:email:${user.email}`, `user:${id}`,
+      ]
+      const out = await kv.commitIfVer(`user:${id}`, user.ver ?? 0, [
+        ...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ...pushIds.map((d) => /** @type {BatchOp} */ (['zRem', 'push:index', d])),
+        ['zRem', 'users:index', id], ['zRem', 'users:lastused', id], ...keepExclusion(user),
+      ])
+      if (out === 'ok') return true
+    }
+    throw new DbError('conflict', 'too many concurrent edits; try again')
   }
   /** When the account last signed in, or was first checked without a recorded sign-in (ISO); null: neither yet. @param {string} id */
   async function lastUsedAt(id) {

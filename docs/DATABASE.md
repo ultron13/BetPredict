@@ -16,7 +16,7 @@ until they are deleted.
 | `schema:version` | string | permanent | `scripts/migrate.mjs` | last applied migration |
 | `settings` | string (JSON) | permanent | `db.mjs` | validated settings; defaults fill gaps |
 | `user:{id}` | string (JSON) | until deleted | `db.mjs` | account: lower-case email, password hash, role, MFA, self-exclusion end, accepted versions of the terms, own monthly limit |
-| `user:email:{email}` | string | until deleted | `db.mjs` | user id; uniqueness claimed with `SET NX`, for 60 s until the account is saved with it (one `MULTI`), so a sign-up that fails frees the address |
+| `user:email:{email}` | string | until deleted | `db.mjs` | user id; uniqueness claimed with `SET NX`, for 60 s until the account is saved with it (one `MULTI`), so a sign-up that fails frees the address; a change of address and a deletion swap or remove it in the same step as the account |
 | `exclusion:email:{sha256}` | string | until the break ends (TTL) | `db.mjs` | end of a self-exclusion break kept when its account is deleted or changes email during it; the key is the SHA-256 of the address, never the address; `createUser` refuses that address until it expires |
 | `users:index` | sorted set | permanent | `db.mjs` | user ids by creation time |
 | `users:lastused` | sorted set | permanent; an entry goes with its account | `db.mjs` | user ids by last sign-in (iteration 138); where none was recorded, by the first daily check. Read by the job that deletes unused accounts |
@@ -83,7 +83,7 @@ through `scripts/lib/store.mjs`.
 | The 200-per-user saved-accumulator limit holds under concurrent saves | count checked inside the transaction (B-02) | `db.test.mjs` |
 | Two edits of one accumulator cannot silently overwrite each other; an edit cannot resurrect a deleted record | `rev` + optional `ifRev` (409 `conflict`); the write is a Redis compare-and-set, safe across API processes (B-04, B-20) | `db.test.mjs` B-04, integration test B-20 |
 | Deleting a user removes every key in one step | all keys gathered, then one `batch()` (B-18) | `db.test.mjs` B-18 |
-| Email addresses are unique | `user:email:{email}` claimed with `SET NX` | `db.test.mjs` |
+| Email addresses are unique | `user:email:{email}` claimed with `SET NX`; a change of address goes through `COMMIT_IF_VER_LUA`, which refuses a held one | `db.test.mjs` |
 | Stake, cash-out, currency and placement edits are traceable | server-written `audit` list on the record, last 50 (B-08) | `db.test.mjs` B-08 |
 | Money is exact | integer minor units in `shared/money.mjs`; stored stakes normalised to whole cents (B-01) | `money.test.mjs` |
 | Settlement is idempotent | a graded result is never re-graded; re-runs change nothing (B-09) | `settle-idempotent.test.mjs` |

@@ -4,7 +4,7 @@
 // CI provides one (.github/workflows/ci.yml). Database 0 is refused.
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { createClient } from 'redis'
-import { createDb, redisKv } from '../../scripts/lib/db.mjs'
+import { createDb, redisKv, exclusionKey } from '../../scripts/lib/db.mjs'
 
 const URL = process.env.REDIS_TEST_URL
 const dbIndex = URL ? Number(new globalThis.URL(URL).pathname.slice(1) || 0) : 0
@@ -111,5 +111,32 @@ describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', 
     const s = await A.createSession(u.id, { ttlSec: 60 })
     expect(await clients[0].zRange(key, 0, -1)).toHaveLength(1)
     expect(await A.getSession(s.token)).toMatchObject({ userId: u.id })
+  })
+
+  it('an account, its addresses and a kept break change in one step, or not at all (iteration 187)', async () => {
+    const raw = clients[0]
+    const u = await A.createUser({ email: 'old@example.com', passwordHash: 'h "ü" \\ 1' })
+    const other = await A.createUser({ email: 'taken@example.com', passwordHash: 'h' })
+    const until = new Date(Date.now() + 86_400_000).toISOString()
+    await A.updateUser(u.id, { excludedUntil: until })
+    await expect(A.updateUser(u.id, { email: 'taken@example.com' })).rejects.toMatchObject({ code: 'email_taken' })
+    expect(await A.getUser(u.id)).toMatchObject({ email: 'old@example.com', ver: 1 })
+    expect(await A.updateUser(u.id, { email: 'new@example.com' })).toMatchObject({ email: 'new@example.com', ver: 2 })
+    expect(await A.getUserByEmail('new@example.com')).toMatchObject({ id: u.id, passwordHash: 'h "ü" \\ 1' })
+    expect(await raw.get('user:email:old@example.com')).toBeNull()
+    expect(await raw.get('user:email:taken@example.com')).toBe(other.id)
+    expect(await raw.ttl('user:email:new@example.com')).toBe(-1)
+    expect(await raw.ttl(exclusionKey('old@example.com'))).toBeGreaterThan(86_000)
+    expect(await A.listUsers()).toHaveLength(2)
+  })
+
+  it('two processes: accounts racing for one address, and a deletion racing a change, leave nothing held', async () => {
+    for (let i = 0; i < 20; i++) {
+      const [x, y] = await Promise.all([A.createUser({ email: `x${i}@example.com`, passwordHash: 'h' }), A.createUser({ email: `y${i}@example.com`, passwordHash: 'h' })])
+      const race = await Promise.allSettled([A.updateUser(x.id, { email: `z${i}@example.com` }), B.updateUser(y.id, { email: `z${i}@example.com` })])
+      expect(race.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+      await Promise.all([A.deleteUser(x.id), B.updateUser(x.id, { email: `w${i}@example.com` }), B.deleteUser(y.id)])
+    }
+    expect(await clients[0].keys('user*')).toEqual([])
   })
 })
