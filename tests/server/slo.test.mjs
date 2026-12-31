@@ -42,6 +42,16 @@ describe('pipelineSlo thresholds (M34-1)', () => {
   })
 })
 
+describe('a server that updates itself has no cron:settle record (iteration 186)', () => {
+  const settled = (jobs) => pipelineSlo({ slateGeneratedAt: ago(5), slateMatches: 40, jobs, now: NOW }).objectives.settlement
+  it('reads the run\'s own record, one with a failed result source included, and takes the newest', () => {
+    expect(settled([{ type: 'settle', status: 'ok', finishedAt: ago(20) }])).toMatchObject({ status: 'ok', minutes: 20 })
+    expect(settled([{ type: 'settle', status: 'partial', finishedAt: ago(20) }])).toMatchObject({ status: 'ok', minutes: 20 })
+    expect(settled([{ type: 'settle', status: 'error', finishedAt: ago(20) }]).status).toBe('unknown')
+    expect(settled([{ type: 'cron:settle', status: 'ok', finishedAt: ago(300) }, { type: 'settle', status: 'ok', finishedAt: ago(30) }])).toMatchObject({ status: 'ok', minutes: 30 })
+  })
+})
+
 describe('/api/health carries the objectives without changing its status code (M34-2)', () => {
   const slate = { slateDate: '2026-12-11', generatedAt: new Date(Date.now() - 600 * 60_000).toISOString(), sports: [] }
   const store = { ping: async () => true, listDates: async () => ['2026-12-11'], getSlate: async () => slate }

@@ -6,7 +6,12 @@ top of `ENTERPRISE_PROGRESS.md`.
 
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
+**Added**
+- `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
+
 **Fixed**
+- *Results*, *Performance* and *Data sources* no longer ask for a script file that does not exist when opened directly.
+- *Service status* sees that results are being graded on a server that updates itself; it said "no answer yet" there.
 - One word each: a bet is an *accumulator* (a *combo* on the Combos page) and its parts are *selections*. Pages, the assistant, share links, phone
   notices and CSV files no longer mix in "ticket", "slip" and "leg"; accumulators of one size are numbered *No. 1*, *No. 2*. Old links still work.
 - The site opens in your device's light or dark theme until you choose one, and the menu has a *Theme* setting, on phones too. A browser that

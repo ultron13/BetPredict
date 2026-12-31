@@ -1562,6 +1562,21 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The whole app on one machine, with sample matches (iteration 186, 2026-12-31; the owner asked to keep
+  building without deploying and to test locally).** Deployments are paused: the branch is not merged to `main`
+  until the owner says so (`docs/VERCEL_DEPLOYMENT.md`). `npm run update` builds an empty day where the sources
+  cannot be reached, and the e2e server replaces the store and grading, so neither showed the real app.
+  - `npm run demo` (`scripts/demo.mjs`, `scripts/lib/demo-data.mjs`): 30 invented football and 10 basketball teams,
+    prices, picks and scores that follow from the date. The real code builds the days, accumulators, combos and
+    mixed accumulators, saves them in Redis and grades them. Every five minutes it adds what is new. It accepts only
+    a numbered database on this machine that is empty or its own.
+  - **Found by running it, fixed here:** (1) the route preload asked for `cards-*.js`, a chunk Vite had removed
+    because it held only CSS: a 404 on every direct opening of Results, Performance and Data sources. The plugin
+    now runs after Vite's own steps and lists only files in the build. (2) The settlement objective read only
+    `cron:settle`, so Service status had no answer on a server that updates itself; it now reads `settle` too.
+    (3) `settle.mjs` graded by the wall clock and ignored its `now` option.
+  - Tests: `tests/scripts/demo.test.mjs`, and additions to the route-preload and SLO tests. Fifteen pages at
+    1280 and 375 px against the running demo: no failed request, no sideways scroll.
 - [x] **One word for a bet and one for its parts (iteration 185, 2026-12-29; the rest of full review U18).**
   - The same bet was an accumulator, a ticket and a slip, and its parts were selections and legs, often in one sentence. Now: *accumulator*
     (*combo* on Combos) and *selection*, with "No. 2" for the second of a size. Code, stored data and links (`?ticket=2`) keep their names.

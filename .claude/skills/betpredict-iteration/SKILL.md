@@ -16,6 +16,8 @@ marked `[x]`.
   never output `<promise>ENTERPRISE_READY</promise>` before that final phase is done.
 - The owner refits the model on their machine; Claude never fetches football-data.co.uk
   (see `betpredict-data-rules`).
+- **No Vercel deployments for now** (owner, 2026-12-31): keep work on the branch, do not merge to `main` or
+  offer to, and check pages with `npm run demo` (see `betpredict-verify`) instead of the live site.
 - One atomic improvement per iteration; no TODOs or half-finished files.
 
 ## Steps
@@ -49,6 +51,5 @@ marked `[x]`.
    lines the session gives. No model names in commits, PRs or code. **Push** to the session's
    branch only (`git push -u origin <branch>`).
 8. **Report** with WrapUp, then a closing message that says what changed, what was verified and
-   what was not (e.g. "e2e not run here"), and ends with one question, usually "Shall I open a
-   pull request for iteration N and merge it?". Do not open a PR or merge until asked; then use
-   `betpredict-ship-pr`.
+   what was not (e.g. "e2e not run here"), and ends with one question: which item next, while
+   deployments are paused. Do not open a PR or merge until asked; then use `betpredict-ship-pr`.

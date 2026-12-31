@@ -81,6 +81,8 @@
     "scripts/ci/check-review.mjs",
     "scripts/ci/check-skills.mjs",
     "scripts/unsettle.mjs",
+    "scripts/demo.mjs",
+    "scripts/lib/demo-data.mjs",
     "scripts/with-refresh-lock.mjs",
     "scripts/lib/route-preload.mjs",
     "scripts/lib/service-worker.mjs",

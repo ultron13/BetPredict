@@ -12,6 +12,7 @@ const bundle = {
   'assets/ResponsibleGambling-d.js': { type: 'chunk', fileName: 'assets/ResponsibleGambling-d.js', isDynamicEntry: true, facadeModuleId: 'C:\\r\\src\\pages\\ResponsibleGambling.jsx' },
   'assets/value-e.js': { type: 'chunk', fileName: 'assets/value-e.js', isDynamicEntry: true, facadeModuleId: '/r/src/components/value.jsx' },
   'assets/Secret-f.js': { type: 'chunk', fileName: 'assets/Secret-f.js', isDynamicEntry: true, facadeModuleId: '/r/src/pages/Secret.jsx' },
+  'assets/chart-c.js': { type: 'chunk', fileName: 'assets/chart-c.js', facadeModuleId: null, imports: [] },
   'assets/index.css': { type: 'asset', fileName: 'assets/index.css' },
 }
 
@@ -25,6 +26,11 @@ describe('route preload', () => {
       '/analytics': ['/assets/Analytics-b.js', '/assets/chart-c.js'],
       '/responsible-gambling': ['/assets/ResponsibleGambling-d.js'],
     })
+  })
+
+  it('leaves out an import that is not in the build (a chunk that held only CSS)', () => {
+    const page = { ...bundle['assets/Analytics-b.js'], imports: ['assets/cards-x.js', 'assets/chart-c.js'] }
+    expect(routeChunks({ ...bundle, 'assets/Analytics-b.js': page }, ['/analytics'])['/analytics']).toEqual(['/assets/Analytics-b.js', '/assets/chart-c.js'])
   })
 
   describe('the emitted script', () => {
@@ -44,8 +50,8 @@ describe('route preload', () => {
   })
 
   describe('the Vite plugin', () => {
-    /** The hooks as routePreload defines them: an object hook with a handler, and a plain generateBundle. */
-    /** @type {{ apply?: unknown, transformIndexHtml: { handler: () => unknown }, generateBundle: (this: object, ...args: unknown[]) => void } | undefined} */
+    /** The hooks as routePreload defines them: object hooks with a handler. */
+    /** @type {{ apply?: unknown, transformIndexHtml: { handler: () => unknown }, generateBundle: { order?: string, handler: (this: object, ...args: unknown[]) => void } } | undefined} */
     let plugin
     afterEach(() => { plugin = undefined })
     it('emits the script and loads it from the page head, only in builds', () => {
@@ -53,7 +59,8 @@ describe('route preload', () => {
       expect(plugin.apply).toBe('build')
       expect(plugin.transformIndexHtml.handler()).toEqual([])
       const emitted = []
-      plugin.generateBundle.call({ emitFile: (f) => { emitted.push(f); return 'ref' }, getFileName: () => 'assets/route-preload-x.js' }, {}, bundle)
+      expect(plugin.generateBundle.order).toBe('post') // after Vite removes the chunks that held only CSS
+      plugin.generateBundle.handler.call({ emitFile: (f) => { emitted.push(f); return 'ref' }, getFileName: () => 'assets/route-preload-x.js' }, {}, bundle)
       expect(emitted[0].type).toBe('asset')
       expect(emitted[0].source).toContain('"/analytics":["/assets/Analytics-b.js","/assets/chart-c.js"]')
       expect(plugin.transformIndexHtml.handler()).toEqual([{ tag: 'script', attrs: { async: true, src: '/assets/route-preload-x.js' }, injectTo: 'head' }])

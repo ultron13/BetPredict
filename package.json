@@ -20,6 +20,7 @@
     "loop:ship": "node scripts/loop-ship.mjs",
     "server": "node server/index.mjs",
     "start": "node server/index.mjs",
+    "demo": "vite build && node scripts/demo.mjs",
     "fetch": "node scripts/fetch-predictions.mjs",
     "settle": "node scripts/settle.mjs",
     "unsettle": "node scripts/unsettle.mjs",

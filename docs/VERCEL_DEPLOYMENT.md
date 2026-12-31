@@ -1,5 +1,9 @@
 # Deploying BetPredict to Vercel
 
+**Paused (owner, 2026-12-31):** no deployments for now. Vercel has answered 402 `DEPLOYMENT_DISABLED`
+since 2026-12-29. Work stays on its branch, unmerged (a merge to `main` deploys), and is tested
+locally with `npm run demo` until the owner says otherwise.
+
 **Status (2026-12-10):** deployed by the owner.
 - **Production:** https://betpredict-xi.vercel.app
 - **Preview:** `betpredict-kpjbzaa3a-belo-s-projects.vercel.app`

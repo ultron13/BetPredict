@@ -6,7 +6,7 @@
 //               build time is the measure, not the job log.
 //   matches     how many matches the latest slate lists. A build can be on time and empty (live
 //               2026-12-25: "ok" all day with none). None is a breach; under ten, look soon.
-//   settlement  how long ago a settle run last succeeded (job `cron:settle`, hourly at :31).
+//   settlement  how long ago a settle run last succeeded (job `cron:settle`, hourly at :31; where the server updates itself, `settle`).
 //   backup      how long ago the daily backup (job `cron:backup`, 04:15 local) last succeeded
 //               (S-10). Only where a backup is scheduled (the Blob store is connected); elsewhere
 //               "off", like the model.
@@ -41,13 +41,13 @@ const minutesSince = (iso, now) => {
 
 /**
  * The newest successful job of `type` among the records, in any order.
- * @param {JobRecord[]} jobs @param {string} type
+ * @param {JobRecord[]} jobs @param {string} type @param {string[]} [done] the statuses that count as success
  */
-const lastOk = (jobs, type) => {
+const lastOk = (jobs, type, done = ['ok']) => {
   /** @type {{ finishedAt: string } | null} */
   let best = null
   for (const j of jobs) {
-    if (j?.type !== type || j.status !== 'ok' || !j.finishedAt || !Number.isFinite(Date.parse(j.finishedAt))) continue
+    if (j?.type !== type || !done.includes(String(j.status)) || !j.finishedAt || !Number.isFinite(Date.parse(j.finishedAt))) continue
     if (!best || Date.parse(j.finishedAt) > Date.parse(best.finishedAt)) best = { ...j, finishedAt: j.finishedAt }
   }
   return best
@@ -73,8 +73,10 @@ export function pipelineSlo({ slateGeneratedAt = null, slateMatches = null, jobs
   let settlement
   if (!Array.isArray(jobs)) settlement = { status: 'unknown', note: 'job records unavailable' }
   else {
-    const last = lastOk(jobs, 'cron:settle')
-    const age = minutesSince(last?.finishedAt, now)
+    // A server that updates itself has no scheduled job, only the run's own record (iteration 186).
+    // That is 'partial' when one result source failed: it still ran and graded, as `cron:settle` counts it.
+    const ages = [lastOk(jobs, 'cron:settle'), lastOk(jobs, 'settle', ['ok', 'partial'])].flatMap((j) => minutesSince(j?.finishedAt, now) ?? [])
+    const age = ages.length ? Math.min(...ages) : null
     settlement = age == null
       ? { status: 'unknown', note: 'no successful settle run in the recent job records' }
       : { status: grade(age, t.settlement.okMinutes, t.settlement.warnMinutes), minutes: age, target: `a successful settle run within ${t.settlement.okMinutes} min` }

@@ -76,7 +76,7 @@ health status code: a stale pipeline must not fail a deploy check.
 |---|---|---|---|
 | Slate freshness: the latest slate's build time | ≤ 90 min | ≤ 4 h | > 4 h |
 | Matches listed: the latest slate's match count (iteration 127) | ≥ 10 | 1 to 9 | none |
-| Settlement: the last successful `cron:settle` run | ≤ 90 min | ≤ 4 h | > 4 h |
+| Settlement: the last successful `cron:settle` run, or `settle` run (also `partial`) where the server updates itself | ≤ 90 min | ≤ 4 h | > 4 h |
 | Backup (S-10): the last successful `cron:backup` (daily, 04:15 local) | ≤ 26 h | ≤ 50 h | > 50 h |
 | Model refit: the newest fit date in `config/models/football-dc.json` | ≤ 10 days | ≤ 14 days | > 14 days (the gate is off) |
 
@@ -99,7 +99,7 @@ started (cron, Refresh now, the automatic updater or the command line), records 
 `status` is `partial` when a result source failed, and `meta` holds `settled`, `backfilled`,
 `days`, `finals`, `sources` (final scores per result source), `validation` (`rejected`,
 `conflicts`, the first five `reasons`), `sourceErrors` and `archivedDays`. A scheduled run also
-keeps its `cron:settle` record, which the settlement objective reads.
+keeps its `cron:settle` record. The settlement objective reads the newer of the two.
 
 ## Suggested alerts
 

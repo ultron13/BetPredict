@@ -28,7 +28,7 @@ const FLOOR = [
   'shared/identity.mjs', 'shared/models/fduk-names.mjs', 'shared/metrics.mjs', 'shared/calibration.mjs',
   'shared/forecasts.mjs', 'shared/aggregate.mjs', 'shared/legPack.mjs', 'shared/predictions.mjs',
   'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/compare.mjs',
-  'shared/mixed.mjs',
+  'shared/mixed.mjs', 'scripts/demo.mjs', 'scripts/lib/demo-data.mjs',
   'server/problem.mjs', 'server/security-headers.mjs', 'server/mfa.mjs', 'server/rate-store.mjs',
   'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs',
   'scripts/lib/store.mjs', 'scripts/lib/db.mjs', 'server/auth.mjs',

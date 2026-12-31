@@ -37,6 +37,17 @@ after 5 minutes. If the API is not running at midnight, the tickets are built on
 check after start-up, or by the cron job (`setup-cron.sh` now defaults to 00:01). When the newest slate is not today's, every page says so ("Today's slate is not
 published yet") instead of showing old matches as today's.
 
+**With sample matches** (no internet, keys or deployment needed): start Redis as above, then
+
+```bash
+npm run demo               # builds the site and serves it at http://localhost:3001
+npm run demo -- --fresh    # the same, starting over (sample accounts too)
+```
+
+It fills two weeks of invented matches, today and the next two days, posts accumulators and combos, grades
+finished games every five minutes with the real settlement, and prints a sample admin and user to sign in
+with. It uses its own Redis database (number 9) and refuses a remote one, so real data is never touched.
+
 Optional `.env` (copy `.env.example`): `THE_ODDS_API_KEY` enables bookmaker odds (football,
 basketball, cricket) and basketball/cricket scores, `ODDS_API_FOOTBALL_LEAGUES` picks the
 football leagues it prices; `FOOTBALL_DATA_API_KEY` enables match statistics (league table, form,
@@ -1081,6 +1092,7 @@ promoted from the console's **Users** panel.
 |---|---|---|
 | `PORT` | 3001 | |
 | `REDIS_URL` | `redis://127.0.0.1:6379` | |
+| `DEMO_REDIS_URL` | `redis://127.0.0.1:6379/9` | The sample app's own database (`npm run demo`); only a numbered one on this machine is accepted |
 | `TRUST_PROXY` | off | Set to `1` behind one reverse proxy or load balancer (2 for two, or `loopback` / a list of CIDRs). Leave it off when clients connect directly: trusting `X-Forwarded-For` then lets anyone choose their own IP and bypass the rate limits. Left off behind a proxy, every client looks like the proxy and they share one rate limit |
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
 | `BOT_GUARD` | block | Bot protection on the public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/source-record`, `/api/accumulators/history`): `block` refuses HTTP automation libraries and requests without a User-Agent (403 `automated_client`) and bursts (429); `log` only logs `bot_refused` and counts `bp_bot_refusals_total`; `off` turns it off |

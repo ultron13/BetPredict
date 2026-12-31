@@ -12,13 +12,16 @@ export const pagePath = (/** @type {string} */ name) => `/${name.replace(/([a-z0
 
 /**
  * Page path → the files to preload: the page's chunk, then its static imports that are not
- * the entry (already loading). Only dynamically imported pages are listed.
+ * the entry (already loading) and are in the build: Vite removes a chunk that held only CSS, and
+ * Results, Performance and Data sources asked for one that was not there (iteration 186).
+ * Only dynamically imported pages are listed.
  * @param {Record<string, { type: string, fileName: string, facadeModuleId?: string | null, isDynamicEntry?: boolean, isEntry?: boolean, imports?: string[] }>} bundle
  * @param {string[]} paths the app's page paths (shared/pages.mjs)
  * @returns {Record<string, string[]>}
  */
 export function routeChunks(bundle, paths) {
   const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+  const built = new Set(chunks.map((c) => c.fileName))
   const entry = new Set(chunks.filter((c) => c.isEntry).map((c) => c.fileName))
   /** @type {Record<string, string[]>} */
   const out = {}
@@ -27,7 +30,7 @@ export function routeChunks(bundle, paths) {
     if (!m || !c.isDynamicEntry) continue
     const path = pagePath(m[1])
     if (!paths.includes(path)) continue
-    out[path] = [c.fileName, ...(c.imports ?? []).filter((f) => !entry.has(f))].map((f) => `/${f}`)
+    out[path] = [c.fileName, ...(c.imports ?? []).filter((f) => built.has(f) && !entry.has(f))].map((f) => `/${f}`)
   }
   return out
 }
@@ -57,9 +60,13 @@ export function routePreload(paths) {
   return {
     name: 'betpredict-route-preload',
     apply: 'build',
-    generateBundle(_opts, bundle) {
-      const ref = this.emitFile({ type: 'asset', name: 'route-preload.js', source: routePreloadScript(routeChunks(/** @type {Parameters<typeof routeChunks>[0]} */ (/** @type {unknown} */ (bundle)), paths)) })
-      fileName = this.getFileName(ref)
+    // After Vite's own steps, which remove chunks from the bundle.
+    generateBundle: {
+      order: 'post',
+      handler(_opts, bundle) {
+        const ref = this.emitFile({ type: 'asset', name: 'route-preload.js', source: routePreloadScript(routeChunks(/** @type {Parameters<typeof routeChunks>[0]} */ (/** @type {unknown} */ (bundle)), paths)) })
+        fileName = this.getFileName(ref)
+      },
     },
     transformIndexHtml: {
       order: 'post',

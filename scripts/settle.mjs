@@ -227,7 +227,7 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     }
     if (saFinals) log.log(`[settle] Statarea date pages gave ${saFinals} final score(s)`)
     for (const [d, slate] of loaded) {
-      const n = settleSlate(slate, results, undefined, list)
+      const n = settleSlate(slate, results, now().toISOString(), list)
       // I-03: which unsettled tipped matches a result source lists at all.
       const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked), statarea: statareaEnabled(env), openLiga: olFixtures })
       const named = smPages ? await nameCompetitions(slate, fetchHtml, budget, log) : 0
@@ -240,7 +240,7 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
       slates.push(slate)
     }
     // A match listed on another day's slate takes the score of the same fixture settled there.
-    const twins = settleFixtureTwins(slates)
+    const twins = settleFixtureTwins(slates, now().toISOString())
     for (const s of twins) await store.saveSlate(s.slateDate, s)
     if (twins.length) log.log(`[settle] settled matches from the same fixture on another day's slate on ${twins.length} slate(s)`)
     // Mixed tickets (I-21): legs on later days' slates take those slates' grades.

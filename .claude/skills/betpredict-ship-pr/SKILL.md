@@ -5,6 +5,9 @@ description: Open a pull request for BetPredict's working branch, wait for CI an
 
 # Open, check and merge a PR
 
+**Paused since 2026-12-31 (owner): no Vercel deployments.** Merging to `main` deploys, so say so and get a
+clear yes before step 6, even when asked to merge.
+
 Only `gh api` (REST) works in this environment; `gh pr` and GraphQL are refused.
 
 1. **Check the branch.** `git fetch -q origin main`; `git log --oneline HEAD..origin/main`

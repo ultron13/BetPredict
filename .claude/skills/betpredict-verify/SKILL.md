@@ -50,6 +50,15 @@ npx playwright test -c .claude/skills/betpredict-verify/scripts/pw.config.mjs e2
 - A long e2e run may be moved to the background; wait for its completion notice before
   committing.
 
+## The whole app locally
+
+`npm run demo` runs the real server, Redis and settlement on two weeks of sample matches. Here, start a Redis
+first (`redis-server --port 6390 --save "" --daemonize yes`), then in the background:
+`DEMO_REDIS_URL=redis://127.0.0.1:6390/9 PORT=3055 node scripts/demo.mjs` (after `npm run build`). Open every
+changed page with Playwright at 1280 and 375 px and list responses of 400 and above: this found a missing script
+file that the e2e suite had not (iteration 186). The age question comes first on a new browser. `npm run update`
+gets no matches here: the sources are blocked.
+
 ## Before saying "done"
 
 State what ran and passed, and what did not run (e.g. "e2e left to CI").
