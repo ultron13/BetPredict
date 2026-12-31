@@ -485,3 +485,25 @@ test('on a phone the top bar\'s buttons do not move while the page loads', async
   await expect(page.getByRole('button', { name: 'Ask the assistant' })).toBeVisible()
   expect(await at()).toEqual(before)
 })
+
+test('an opened match with bookmaker prices does not scroll the page sideways, and shows its first and latest price (iteration 188)', async ({ page }) => {
+  await adult(page)
+  await page.route('**/api/slate*', async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const game = body.sports?.flatMap((s) => s.matches).find((m) => m.home === 'Celtics')
+    if (!game) return route.fulfill({ response: res, json: body }) // another day
+    const at = (hours) => new Date(E2E_NOW.getTime() - hours * 3_600_000).toISOString()
+    const commenceAt = at(-48)
+    game.market = { snapshotAt: at(1), commenceAt, intervalBooks: 3, intervals: { home: [0.6, 0.64], away: [0.36, 0.4] }, best: { home: { price: 1.62, book: 'Sample Book A' }, away: { price: 2.6, book: 'Sample Book B' } } }
+    game.forecasts = { market: { probs: [0.58, 0.42], snapshotAt: at(9), commenceAt } }
+    game.closing = { probs: { home: 0.62, away: 0.38 }, snapshotAt: at(1), commenceAt }
+    await route.fulfill({ response: res, json: body })
+  })
+  await page.goto('/predictions')
+  await page.getByRole('button', { name: /^Celtics v Knicks:/ }).click()
+  const table = page.getByRole('table', { name: 'First and latest market chance for Celtics vs Knicks' })
+  await expect(table.getByRole('row', { name: /^Celtics/ })).toContainText(/58\.0%.*62\.0%/)
+  await expect(page.getByRole('table', { name: 'Best price value for Celtics vs Knicks' })).toBeVisible()
+  await noSideways(page)
+})

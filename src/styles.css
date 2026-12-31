@@ -1257,8 +1257,9 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .ev-badge.is-neg { background: var(--lost-bg); color: var(--lost); }
 .ev-badge.is-unc { background: var(--pending-bg); color: var(--pending); }
 .ev-badge.is-unr { background: var(--void-bg); color: var(--void); }
-.market-value { margin-top: 8px; overflow-x: auto; }
+.market-value { position: relative; margin-top: 8px; overflow-x: auto; }
 .value-table td, .value-table th { white-space: nowrap; }
+.value-table th.ta-r { padding: 2px 0 2px 14px; text-align: right; }
 .value-book, .value-range { display: block; font-size: 11px; color: var(--ink-3); }
 
 /* Self-exclusion (Phase 4): the break screen and the account-settings form. */

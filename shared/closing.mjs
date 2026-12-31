@@ -13,6 +13,7 @@
 // sign of an edge, but it is still a past figure and predicts no single result.
 import { pickOutcome, unsettleable } from './predictions.mjs'
 import { isValidOdds } from './slip.mjs'
+import { isPreKickoff } from './forecasts.mjs'
 
 /**
  * @typedef {'home' | 'draw' | 'away'} Side
@@ -145,4 +146,23 @@ export function closingValue(tip, match) {
   }
   if (!isProb(p)) return null
   return Math.round((Number(tip.odds) * p - 1) * 1e4) / 1e4
+}
+
+/**
+ * The market's chance of each result when we first saw this match's prices and when we last saw them
+ * before kick-off (iteration 188). Both have the bookmakers' margin removed, so they compare like with
+ * like. Null without a dated pair from before kick-off; `last` is null when there was only one reading.
+ * @param {{ draws?: boolean, forecasts?: { market?: import('./forecasts.mjs').FrozenForecast } | null, closing?: Closing | null }} match
+ * @returns {{ first: { at: string, probs: number[] }, last: { at: string, probs: number[] } | null, sides: Side[] } | null}
+ */
+export function marketMove(match) {
+  const open = match.forecasts?.market
+  const sides = /** @type {Side[]} */ (match.draws ? ['home', 'draw', 'away'] : ['home', 'away'])
+  if (!open?.snapshotAt || isPreKickoff(open) !== true || open.probs?.length !== sides.length || !open.probs.every(isProb)) return null
+  const first = { at: open.snapshotAt, probs: open.probs }
+  const close = match.closing
+  const raw = sides.map((k) => close?.probs?.[k])
+  if (!close || !raw.every(isProb) || !(time(close.snapshotAt) > time(open.snapshotAt))) return { first, last: null, sides }
+  const sum = raw.reduce((a, b) => a + b, 0)
+  return { first, last: { at: close.snapshotAt, probs: raw.map((p) => p / sum) }, sides }
 }

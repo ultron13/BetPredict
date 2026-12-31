@@ -9,10 +9,11 @@ import { fmtDateTime } from '../lib/format.js'
 import { nText, ratePct } from '../lib/analytics.js'
 import { sourceKind, consensusProbability, marketGroup } from '../../shared/predictions.mjs'
 import { isHighUncertainty, selectionOptions, hasStarted } from '../../shared/slip.mjs'
+import { marketMove } from '../../shared/closing.mjs'
 import { independentSources, MIN_PAIR_MATCHES } from '../../shared/aggregate.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { SourceBadge, KindTag, GradeBadge, ProbabilityBar, OddsDisplay, outcomeName, useSlateContext } from './predictions.jsx'
-import { TipEv, ModelProvenance, MarketValue } from './value.jsx'
+import { TipEv, ModelProvenance, MarketValue, MarketMove } from './value.jsx'
 import { MatchStats } from './MatchStats.jsx'
 import { TipSeen } from './TipSeen.jsx'
 import './cards.css'
@@ -123,8 +124,8 @@ export function modelProbs(match) {
 }
 
 /** Side-by-side comparison of expert votes, the market and the model. */
-/** @param {{ match: ViewMatch }} props */
-export function SignalComparison({ match }) {
+/** @param {{ match: ViewMatch, started?: boolean }} props */
+export function SignalComparison({ match, started = false }) {
   const { consensus: c, home, away, probs, probsSource } = match
   const mp = modelProbs(match)
   /** @param {import('../../shared/predictions.mjs').Outcome} k */
@@ -165,8 +166,9 @@ export function SignalComparison({ match }) {
             <MarketValue match={match} />
           </>
         ) : (
-          <p className="muted">No bookmaker prices for this match.</p>
+          <p className="muted">{marketMove(match) ? 'No current bookmaker prices for this match.' : 'No bookmaker prices for this match.'}</p>
         )}
+        <MarketMove match={match} started={started || Boolean(match.result)} />
       </div>
       <div className="signal">
         <SectionHeading className="signal-title"><Sigma {...ICON} size={14} /> BetPredict Model</SectionHeading>
@@ -270,7 +272,7 @@ export function PredictionBreakdown({ match }) {
   const confident = rows.some(({ t }) => t.confidence != null)
   return (
     <div className="breakdown">
-      <SignalComparison match={match} />
+      <SignalComparison match={match} started={started} />
       {rows.length === 0 ? <p className="muted breakdown-empty">No source has a prediction for this match.</p> : (
       <TableScroll className="table-scroll">
         <table className="data-table breakdown-table cards-table">

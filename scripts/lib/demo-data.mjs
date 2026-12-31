@@ -6,6 +6,7 @@ import { scoreMatrix, marketProb } from '../../shared/models/score-matrix.mjs'
 import { addDays, zonedToUtc } from '../../shared/dates.mjs'
 import { seasonRates } from '../../shared/match-combos.mjs'
 import { normName } from '../../shared/predictions.mjs'
+import { stampClosing } from '../../shared/closing.mjs'
 import { eventToEntry } from './odds-api.mjs'
 import { buildSlate, addOddsEntry } from './slate.mjs'
 
@@ -114,6 +115,7 @@ function seasonResults(teams) {
  */
 export function demoSlate(date, { now, tz }) {
   const at = now.toISOString()
+  const earlier = new Date(now.getTime() - 6 * 3_600_000).toISOString()
   const last = Date.parse(String(zonedToUtc(date, '23:55', tz)))
   const rand = seeded(`day ${date}`)
   const kickoff = (/** @type {number} */ i) => {
@@ -170,10 +172,19 @@ export function demoSlate(date, { now, tz }) {
     dateISO: date, fixturesBySport: {}, extras: { football, basketball }, startedAt: at, now,
     providers: { oddsapi: ok(n), sa: ok(football.size), sk: ok(football.size) },
   })
+  // As if the prices had been read once before, six hours earlier, a little different.
+  const early = seeded(`early ${date}`)
+  for (const market of slate.sports.flatMap((s) => s.matches).map((m) => m.forecasts?.market)) {
+    if (!market) continue
+    const probs = market.probs.map((p) => p * (0.94 + early() * 0.12))
+    const sum = probs.reduce((a, b) => a + b, 0)
+    Object.assign(market, { probs: probs.map((p) => p / sum), createdAt: earlier, snapshotAt: earlier })
+  }
   for (const m of slate.sports.find((s) => s.key === 'football')?.matches ?? []) {
     const s = stats.get(`${m.home}|${m.away}`)
     if (s) m.stats = { provider: 'Sample data', retrievedAt: at, competition: { code: 'SMP', name: s.league }, home: { team: m.home, table: null, form: null }, away: { team: m.away, table: null, form: null }, rates: s.rates, h2h: null }
   }
+  stampClosing(slate)
   return slate
 }
 

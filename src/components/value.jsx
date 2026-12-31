@@ -4,7 +4,8 @@ import { pctRange } from '../lib/analytics.js'
 import { pickOutcome } from '../../shared/predictions.mjs'
 import { tipValue, valueAt, evText } from '../../shared/value.mjs'
 import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
-import { fmtDateShort } from '../lib/format.js'
+import { marketMove } from '../../shared/closing.mjs'
+import { fmtDateShort, fmtDateTime } from '../lib/format.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 
 /** @param {string} o @param {string | null | undefined} home @param {string | null | undefined} away */
@@ -95,6 +96,45 @@ export function MarketValue({ match }) {
   )
 }
 
+/**
+ * The market's chance and fair price of each result at our first reading and at the last one before
+ * kick-off (iteration 188). A plain record: no arrows or colours, and it suggests nothing.
+ * @param {{ match: Parameters<typeof marketMove>[0] & { home?: string | null, away?: string | null }, started: boolean }} props
+ */
+export function MarketMove({ match, started }) {
+  const fmtOdds = useFmtOdds()
+  const move = marketMove(match)
+  if (!move) return null
+  const { first, last, sides } = move
+  if (!last) return <p className="note">Prices first seen {fmtDateTime(first.at)}. {started ? 'We saw no later price before kick-off.' : 'No later price seen yet.'}</p>
+  const lastName = started ? 'Closing' : 'Latest'
+  /** @param {number | undefined} p */
+  const cell = (p = 0) => <td className="num ta-r">{pctText(p)}<span className="value-range">{fmtOdds(1 / p)}</span></td>
+  return (
+    <div className="market-value">
+      <table className="mini-table value-table">
+        <caption className="sr-only">First and {lastName.toLowerCase()} market chance for {match.home} vs {match.away}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Outcome</th>
+            <th scope="col" className="ta-r">First seen<span className="value-range">{fmtDateTime(first.at)}</span></th>
+            <th scope="col" className="ta-r">{lastName}<span className="value-range">{fmtDateTime(last.at)}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {sides.map((k, i) => (
+            <tr key={k}><th scope="row">{outcomeName(k, match.home, match.away)}</th>{cell(first.probs[i])}{cell(last.probs[i])}</tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">
+        The chance the bookmakers&apos; prices gave each result, with the fair price under it (margin removed).{' '}
+        {started ? 'Closing is the last price we saw before kick-off.' : 'Latest is the last price we have seen so far.'}{' '}
+        We do not watch prices all day, so we can miss changes in between. A change does not tell you who will win.
+      </p>
+    </div>
+  )
+}
 
 /** EV for one tip: only for a real price (a bookmaker's or a quoted one), never the model's own fair price. */
 /**

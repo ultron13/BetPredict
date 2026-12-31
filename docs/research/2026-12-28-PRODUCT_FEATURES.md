@@ -21,7 +21,7 @@ Most of the earlier backlog is built. What is left falls into three groups:
 | 4 | Notices | In the app (146) and to a phone (151, 152) built. **Email not built**: needs a paid provider (register) |
 | 5 | Record page per source | Built (131; stated chances checked, 147) |
 | 6 | "What the numbers mean" | Built (154) |
-| 7 | Opening and closing price on an opened match | **Not built.** `forecasts.market` and `closing` are stored; no component shows them for a match. The closing line appears only in the backtest |
+| 7 | Opening and closing price on an opened match | Built (188) |
 | 8 | Mixed tickets in the track record | Built (132) |
 | 9 | Personal monthly limit and review | Built (155) |
 | 10 | Share a ticket | Link built (156). A picture drawn per ticket was left out |
@@ -31,7 +31,7 @@ Most of the earlier backlog is built. What is left falls into three groups:
 | 14 | Full price-movement chart | **Not built** |
 | 15 | Public `/api/v1` with OpenAPI | **Not built** (in the register) |
 
-Also built since: same-match combos (157, 158) and one price for the whole bet (159). Items 7, 13, 14 and 15 stand as written there and are not repeated below. Item 7 is still cheap and needs no new data where an odds key is set.
+Also built since: same-match combos (157, 158) and one price for the whole bet (159). Items 13, 14 and 15 stand as written there and are not repeated below.
 
 ## Findings
 

@@ -16,7 +16,7 @@ import { settleScore } from './models/score-matrix.mjs'
  *   period?: string, overtimeMargin?: number }} Tip `period: 'regulation'`: decided in regulation time, without overtime or
  *   a shootout; `statedChance`: the chance (0–1) the source gave its own pick, kept for its record and never served; `overtimeMargin`: the most that overtime or a shootout adds to the winning margin (1 in ice hockey)
  * @typedef {{ home?: number, draw?: number, away?: number }} ResultProbs
- * @typedef {{ home?: string | null, away?: string | null, tips?: Tip[], probs?: ResultProbs | null, probsSource?: string | null, link?: string | null, league?: string | null, modelVersion?: unknown, modelInfo?: unknown, forecasts?: { model?: { probs?: number[] } } | null }} PredMatch
+ * @typedef {{ home?: string | null, away?: string | null, tips?: Tip[], probs?: ResultProbs | null, probsSource?: string | null, link?: string | null, league?: string | null, modelVersion?: unknown, modelInfo?: unknown, forecasts?: { model?: { probs?: number[] }, market?: import('./forecasts.mjs').FrozenForecast } | null }} PredMatch
  * @typedef {{ source: string, outcome: Outcome, tip: Tip }} Vote
  */
 

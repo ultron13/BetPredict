@@ -1,6 +1,6 @@
 // Phase 3: the closing line and closing-line value (shared/closing.mjs, iteration 51).
 import { describe, it, expect } from 'vitest'
-import { closingOf, laterClosing, stampClosing, closingValue, totalsPick } from '../../shared/closing.mjs'
+import { closingOf, laterClosing, stampClosing, closingValue, totalsPick, marketMove } from '../../shared/closing.mjs'
 import { carryForward } from '../../scripts/lib/slate.mjs'
 import { match, tip, slate } from '../fixtures.mjs'
 
@@ -113,5 +113,31 @@ describe('the closing totals line (iteration 52)', () => {
     expect(closingValue(tip('sm', 'Total Goals', 'Over 3.5', { odds: 3, oddsKind: 'quoted' }), m)).toBeNull() // another line
     expect(closingValue(tip('sm', 'Total Goals', 'Over 2.5', { odds: 1.9, oddsKind: 'model-fair' }), m)).toBeNull()
     expect(closingValue(tip('sm', 'Total Goals', 'Over 2.5', { odds: 2.1, oddsKind: 'quoted' }), priced('2026-12-05T14:00:00Z', undefined, { closing: closingOf(priced('2026-12-05T14:00:00Z')) }))).toBeNull() // no totals at the close
+  })
+})
+
+describe('marketMove: the first and last reading of a match (iteration 188)', () => {
+  const opening = (over = {}) => ({ market: { probs: [0.4, 0.3, 0.3], snapshotAt: '2026-12-04T09:00:00Z', commenceAt: KICK, ...over } })
+  const close = closingOf(priced('2026-12-05T14:00:00Z'))
+
+  it('gives both readings in the same order, each adding up to 1', () => {
+    const m = marketMove({ draws: true, forecasts: opening(), closing: { ...close, probs: { home: 0.5, draw: 0.3, away: 0.21 } } })
+    expect(m).toMatchObject({ sides: ['home', 'draw', 'away'], first: { at: '2026-12-04T09:00:00Z', probs: [0.4, 0.3, 0.3] }, last: { at: '2026-12-05T14:00:00.000Z' } })
+    expect(m.last.probs[0]).toBeCloseTo(0.5 / 1.01, 10)
+    expect(m.last.probs.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10)
+    expect(marketMove({ draws: false, forecasts: opening({ probs: [0.6, 0.4] }), closing: { ...close, probs: { home: 0.7, away: 0.3 } } })).toMatchObject({ sides: ['home', 'away'], last: { probs: [0.7, 0.3] } })
+  })
+
+  it('one reading has no last one: the same snapshot, no close, or a close that misses an outcome', () => {
+    for (const closing of [null, { ...close, snapshotAt: '2026-12-04T09:00:00.000Z' }, { ...close, probs: { home: 0.6, away: 0.4 } }]) {
+      expect(marketMove({ draws: true, forecasts: opening(), closing })).toMatchObject({ first: { probs: [0.4, 0.3, 0.3] }, last: null })
+    }
+  })
+
+  it('shows nothing it cannot date before kick-off', () => {
+    for (const over of [{ snapshotAt: '2026-12-05T15:10:00Z' }, { snapshotAt: undefined }, { commenceAt: undefined }, { probs: [0.6, 0.4] }, { probs: [1, 0, 0] }]) {
+      expect(marketMove({ draws: true, forecasts: opening(over), closing: close }), JSON.stringify(over)).toBeNull()
+    }
+    expect(marketMove({ draws: true, forecasts: null, closing: close })).toBeNull()
   })
 })

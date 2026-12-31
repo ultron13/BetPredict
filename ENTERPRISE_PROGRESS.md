@@ -49,6 +49,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 | 8 | U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182, U21 (its button) and U22 in 183, U18's internal words and U20 in 184, the rest of U18 in 185 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 11 | Left from iteration 183: a break started from the terms, privacy or cookies page closes the dialog without a message, as those pages stay open during a break. Only once they are published (drafts show the break screen); fix with GO_LIVE 4.3 | read |
+| 12 | Seen in iteration 188: the *Best price* table of an opened match is wider than its column on phones and at 1280 px, so EV is off the side; it scrolls inside its box, which the keyboard cannot reach (not a `TableScroll`) | seen on the page |
 
 **For the owner (compliance, not legal advice):** close sign-ups until the privacy notice is published (C3); keep the
 assistant off, or on a model that keeps nothing (C1); ask Vercel and Redis for a written data agreement (C2);
@@ -1561,6 +1562,16 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **First and closing price on an opened match (iteration 188, 2026-12-31; PRODUCT_FEATURES 7).**
+  - *Bookmaker market* now shows the chance and fair price of each result when we first saw the match's prices and at the
+    last reading before kick-off, each with its time. "Latest" until the match starts, "Closing" after.
+  - Both come from what was already stored (`forecasts.market`, `closing`), which are margin-free chances, so they compare
+    like with like; no bookmaker is named. `marketMove` in `shared/closing.mjs` leaves out any reading it cannot date before
+    kick-off. No arrows, colours or advice; the note says a change does not tell who will win.
+  - **Found on the page:** opening any priced match on a phone made the whole page scroll sideways (518 px wide at 375 px):
+    hidden screen-reader text escaped the price table's scroll box. Fixed; column headings now line up with their numbers.
+  - The sample data has an earlier reading and a last one, so `npm run demo` shows it.
+  - Tests: `closing.test.mjs`, `tests/ui/market-move.test.jsx`, and a phone test that fails without the scroll fix.
 - [x] **A change of email address happens whole or not at all (iteration 187, 2026-12-31; register row 10).**
   - **Reproduced:** `updateUser` claimed the new address, then saved the account, then freed the old address. A save that
     failed kept the new address for good, and no one else could register it. **Found on the way:** an account deleted while

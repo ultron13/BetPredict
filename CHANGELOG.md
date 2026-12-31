@@ -7,9 +7,11 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
+- An opened match shows the market's chance and fair price when we first saw it and at the last price before kick-off, each with its time.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- Opening a match with bookmaker prices on a phone no longer makes the page scroll sideways.
 - Changing your email address either happens or does not: a change cut off half-way no longer keeps the new address from being used.
 - *Results*, *Performance* and *Data sources* no longer ask for a script file that does not exist when opened directly.
 - *Service status* sees that results are being graded on a server that updates itself; it said "no answer yet" there.
