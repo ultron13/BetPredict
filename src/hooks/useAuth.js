@@ -28,6 +28,9 @@ export function useAuthState() {
   // The remembered break holds from the first paint: with a slow answer the matches showed until it
   // came (iteration 149). An answer that there is none lifts it.
   const [state, setState] = useState(() => /** @type {{ status: string, available: boolean, user: AuthUser | null, breakUntil: string | null }} */ ({ status: 'loading', available: false, user: null, breakUntil: storedBreak() }))
+  // Raised to ask the server again: a break started in another tab or on another device (iteration 190).
+  const [asked, setAsked] = useState(0)
+  const recheck = useCallback(() => setAsked((n) => n + 1), [])
   useEffect(() => {
     const ctrl = new AbortController()
     fetchMe({ signal: ctrl.signal }).then((r) => {
@@ -36,7 +39,7 @@ export function useAuthState() {
       setState({ status: 'ready', available: r.available, user: r.user ?? null, breakUntil: r.available ? r.breakUntil ?? null : storedBreak() })
     })
     return () => ctrl.abort()
-  }, [])
+  }, [asked])
   const onBreak = state.user?.excludedUntil ?? state.breakUntil
   useEffect(() => {
     if (!state.available) return
@@ -91,5 +94,5 @@ export function useAuthState() {
   // The account as the server last returned it, for actions that live in lazily loaded code
   // (the self-exclusion form, components/SelfExclusion.jsx).
   const setUser = useCallback((/** @type {AuthUser | null} */ user) => setState((s) => ({ ...s, user })), [])
-  return { ...state, setUser, signIn, signUp, signOut, changePassword, deleteAccount, mfaSetup, mfaEnable, mfaDisable, mfaRenewRecovery }
+  return { ...state, recheck, setUser, signIn, signUp, signOut, changePassword, deleteAccount, mfaSetup, mfaEnable, mfaDisable, mfaRenewRecovery }
 }

@@ -231,6 +231,28 @@ test('during a break no match is shown while the account check is slow', async (
   await expect(page.locator('html')).not.toHaveAttribute('data-saw-match', 'yes')
 })
 
+// Iteration 190 (U3): search listed matches from the saved copy, fetched because the refusal was taken for an outage.
+test('a tab open when a break begins elsewhere closes at its next refresh, and search lists no match', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  await expect(page.getByRole('button', { name: /^Celtics v Knicks:/ })).toBeVisible()
+  const until = new Date(Date.now() + 7 * 86_400_000).toISOString()
+  await page.route('**/api/auth/session', (r) => r.fulfill({ json: { user: null, breakUntil: until } }))
+  await page.route(/\/api\/(slate|dates|stats)/, (r) => r.fulfill({ status: 403, json: { error: 'self_excluded', until } }))
+  const saved = []
+  page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/data/')) saved.push(r.url()) })
+  await page.getByRole('button', { name: 'Refresh data' }).click()
+  await expect(page.getByRole('heading', { name: 'You are taking a break' })).toBeVisible()
+  await page.keyboard.press('Control+k')
+  const dialog = page.getByRole('dialog', { name: 'Command palette' })
+  await expect(dialog.getByText(/^You are taking a break until/)).toBeVisible()
+  await expect(dialog.getByRole('option')).toHaveCount(2) // the support page and the theme
+  await dialog.getByRole('combobox').fill('celt')
+  await expect(dialog.getByRole('option')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(saved).toEqual([])
+})
+
 // Live 2026-12-14: unknown paths were the app with status 200 (a soft 404).
 test('an unknown address is a real 404 that still shows the app\'s Not found page', async ({ page }) => {
   await adult(page)

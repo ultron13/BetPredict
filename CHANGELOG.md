@@ -11,6 +11,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- During a break, search says so and until when, and lists no matches; a tab left open when the break started elsewhere closes at its next refresh.
 - The *Best price* table of an opened match fits its column: the value (EV) figures were cut off at the side.
 - A long team name on a *Follow* button no longer makes a small phone's page scroll sideways.
 - Opening a match with bookmaker prices on a phone no longer makes the page scroll sideways.

@@ -17,6 +17,8 @@ export class HttpError extends Error {
 
 /** @param {unknown} e */
 const isAbort = (e) => Boolean(e) && typeof e === 'object' && /** @type {{ name?: unknown }} */ (e).name === 'AbortError'
+/** Whether the API refused because this account or browser is on a break. @param {unknown} e */
+export const isBreak = (e) => e instanceof HttpError && e.code === 'self_excluded'
 /** @param {unknown} e */
 const messageOf = (e) => (e instanceof Error ? e.message : String(e))
 
@@ -76,7 +78,8 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
     // The API answered that it has no such slate, or that the date is not one: the snapshots
     // cannot know better, and saying none "responded" was not true (live 2026-12-14: a link
     // to 1 Nov read "Neither the live API nor the static snapshot responded (4 attempts)").
-    if (e instanceof HttpError && e.code && (e.status === 404 || e.status === 400)) throw e
+    // Nor may a snapshot stand in for what a break closes (iteration 190).
+    if (e instanceof HttpError && ((e.code && (e.status === 404 || e.status === 400)) || isBreak(e))) throw e
     errors.push(messageOf(e))
   }
   for (const url of staticUrls) {

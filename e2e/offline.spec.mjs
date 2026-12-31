@@ -69,12 +69,20 @@ test('a break holds offline too', async ({ page, context }) => {
   line.cut()
   await context.setOffline(true)
   await page.addInitScript((until) => window.localStorage.setItem('betpredict.break', until), new Date(Date.now() + 7 * 86_400_000).toISOString())
+  const kept = page.waitForResponse((r) => r.url().includes('/api/slate?legs=packed') && r.ok())
   await page.goto(line.url + '/predictions')
   await expect(page.getByRole('main')).toContainText(/break/i)
-  // The saved matches are in by now (the top bar says so): neither they nor their notice show.
-  await expect(page.getByRole('banner').getByText('Offline')).toBeVisible()
+  // The saved matches are in by now: neither they nor any sign of them shows, in search either (iteration 190).
+  expect((await (await kept).json()).totals.matches).toBeGreaterThan(0)
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('banner').getByText(/Offline|Updated/)).toHaveCount(0)
   await expect(page.getByText('You are offline.')).toHaveCount(0)
   await expect(page.locator('.match')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Search pages, actions and teams' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Command palette' })
+  await dialog.getByRole('combobox').fill('celt')
+  await expect(dialog.getByText(/^You are taking a break until/)).toBeVisible()
+  await expect(dialog.getByRole('option')).toHaveCount(0)
 })
 
 test('the browser finds an installable app, and it is offered in the menu, not over the page', async ({ page }) => {

@@ -12,7 +12,7 @@ import { fmtDateLong, fmtAgo } from './lib/format.js'
 import { useSlateToday } from './hooks/useSlateToday.js'
 import { useAutoRefresh } from './hooks/useAutoRefresh.js'
 import StaleSlateNotice from './components/StaleSlateNotice.jsx'
-import { isMissingSlate } from './lib/api.js'
+import { isBreak, isMissingSlate } from './lib/api.js'
 import { SlateContext } from './components/predictions.jsx'
 import { IconButton, ErrorState, LoadingSkeleton, EmptyState, ICON } from './components/ui.jsx'
 import Overview from './pages/Overview.jsx'
@@ -272,7 +272,21 @@ export default function App() {
   const allowed = useMemo(() => ({ ...features, admin: authApi.user?.role === 'admin' }), [features, authApi.user?.role])
   const { theme, toggle: toggleTheme } = useTheme()
 
-  const slate = data.slate.data
+  // Self-exclusion (Phase 4): while the account's break runs, every page but the support page
+  // shows the break screen (the API refuses the account those routes anyway).
+  // The API sends excludedUntil only while the break runs (server/auth.mjs publicUser); a tab
+  // left open past the end shows the screen until the next reload.
+  // Signed out, a break this browser carries (authApi.breakUntil) applies the same way.
+  const breakUntil = authApi.user?.excludedUntil ?? authApi.breakUntil ?? null
+  // Terms not accepted yet (iteration 136) hold the account's pages in the same way, after a break.
+  const held = Boolean(breakUntil || authApi.user?.termsDue)
+  // Refused for a break this tab does not know of: ask who is signed in again.
+  const { recheck } = authApi
+  const slateError = data.slate.error
+  useEffect(() => { if (!breakUntil && isBreak(slateError)) recheck() }, [slateError, breakUntil, recheck])
+
+  // None while held: a tab open when the break began still has its matches (iterations 146 and 190).
+  const slate = held ? null : data.slate.data
   const matches = useMemo(() => enrichSlate(slate, { todayISO: today, now: new Date() }), [slate, today])
   const sourcesMap = useMemo(() => /** @type {import('./components/predictions.jsx').SlateCtx['sources']} */ (slate?.sources || {}), [slate])
   const trackRecord = useMemo(() => {
@@ -333,26 +347,18 @@ export default function App() {
   useEffect(() => { Page?.preload?.().catch(() => {}) }, [Page])
 
   const commands = useMemo(() => [
-    ...ALL_ROUTES.filter((r) => !r.requires || allowed[/** @type {'admin'} */ (r.requires)]).map((r) => ({
+    ...ALL_ROUTES.filter((r) => (!held || r.standalone) && (!r.requires || allowed[/** @type {'admin'} */ (r.requires)])).map((r) => ({
       id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}${r.path === RG_PATH ? ' help problem stop addiction self-exclusion take a break' : ''}`, first: r.path === RG_PATH, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
     })),
     { id: 'act:theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', Icon: Palette, keywords: 'theme dark light mode', run: toggleTheme },
-    { id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh },
-    ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat question', run: () => setAssistantOpen(true) }] : []),
-  ], [features, allowed, path, theme, toggleTheme, data.refresh, go])
+    ...(held ? [] : [{ id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh }]),
+    ...(features.assistant && !held ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat question', run: () => setAssistantOpen(true) }] : []),
+  ], [features, allowed, held, path, theme, toggleTheme, data.refresh, go])
   const openTeam = useCallback((/** @type {string} */ team) => go('/predictions', { q: team }), [go])
 
   // Arrived on the support page without confirming age, then navigated on: gate again.
   if (age && !age.confirmed && !route?.standalone) return <AgeGate onConfirm={age.confirm} />
 
-  // Self-exclusion (Phase 4): while the account's break runs, every page but the support page
-  // shows the break screen (the API refuses the account those routes anyway).
-  // The API sends excludedUntil only while the break runs (server/auth.mjs publicUser); a tab
-  // left open past the end shows the screen until the next reload.
-  // Signed out, a break this browser carries (authApi.breakUntil) applies the same way.
-  const breakUntil = authApi.user?.excludedUntil ?? authApi.breakUntil ?? null
-  // Terms not accepted yet (iteration 136) hold the account's pages in the same way, after a break.
-  const held = breakUntil || authApi.user?.termsDue
   let body
   if (held && !route?.standalone) {
     body = <HoldScreen until={breakUntil} user={authApi.user} go={go} onSignOut={authApi.signOut} onAccepted={authApi.setUser} />
@@ -438,7 +444,7 @@ export default function App() {
             </div>
             <div className="topbar-status">
               {data.slate.status === 'loading' && slate && <span className="muted">Loading…</span>}
-              {data.slate.origin && (
+              {data.slate.origin && !held && (
                 <span className={`origin origin--${data.slate.origin}`} title={data.slate.origin === 'live' ? 'Live data' : data.slate.origin === 'saved' ? 'Saved on this device; you are offline' : 'A saved copy; live data cannot be reached'}>
                   <span className="origin-dot" aria-hidden="true" />
                   <span className="origin-label">{data.slate.origin === 'live' ? 'Live' : data.slate.origin === 'saved' ? 'Offline' : 'Snapshot'}</span>
@@ -450,16 +456,16 @@ export default function App() {
                 <span className="sr-only">Search pages, actions and teams</span>
                 <span className="palette-trigger-text" aria-hidden="true">Search</span> <kbd aria-hidden="true">Ctrl K</kbd>
               </button>
-              <IconButton icon={RefreshCw} label="Refresh data" onClick={data.refresh} className="topbar-optional" />
+              {!held && <IconButton icon={RefreshCw} label="Refresh data" onClick={data.refresh} className="topbar-optional" />}
               <IconButton icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme} className="topbar-optional" />
-              <a
+              {!held && <a
                 href="/builder"
                 className={`slip-link ${path === '/builder' ? 'is-active' : ''}`}
                 onClick={(e) => { e.preventDefault(); go('/builder') }}
                 aria-label={`Accumulator builder, ${slipApi.slip.legs.length} selection${slipApi.slip.legs.length === 1 ? '' : 's'}`}
               >
                 <Calculator {...ICON} /> <span className="num">{slipApi.slip.legs.length}</span>
-              </a>
+              </a>}
               <AccountMenu />
               {features.assistant === undefined && !held && <span className="icon-btn is-placeholder" aria-hidden="true" />}
               {features.assistant && !held && (
@@ -467,18 +473,17 @@ export default function App() {
               )}
             </div>
           </header>
-          {/* Nothing during a break: a tab open when it began still holds its slate. */}
-          {slate && !held && <Notices slate={slate} today={today} aheadSlates={data.aheadSlates} go={go} path={path} quiet={route?.standalone} />}
+          {slate && <Notices slate={slate} today={today} aheadSlates={data.aheadSlates} go={go} path={path} quiet={route?.standalone} />}
           <main id="main" className="content" tabIndex={-1}>
             {/* Results opens on an earlier day on purpose; a saved copy still says so. */}
-            {!held && !date && slate && !(data.autoDay && data.slate.origin === 'live') && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} savedAt={data.slate.savedAt} onRefresh={data.refresh} />}
+            {!date && slate && !(data.autoDay && data.slate.origin === 'live') && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} savedAt={data.slate.savedAt} onRefresh={data.refresh} />}
             <ErrorBoundary key={path} onHome={() => go('/')}>
               <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
             </ErrorBoundary>
           </main>
           {paletteUsed && (
             <Suspense fallback={null}>
-              <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} matches={matches} onTeam={openTeam} />
+              <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} matches={matches} onTeam={openTeam} held={held} breakUntil={breakUntil} />
             </Suspense>
           )}
           <footer className="footer">

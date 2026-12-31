@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react'
 import App from '../../src/App.jsx'
-import { TakeABreakSection } from '../../src/components/SelfExclusion.jsx'
+import { TakeABreakSection, fmtUntil } from '../../src/components/SelfExclusion.jsx'
 import { AuthContext } from '../../src/hooks/useAuth.js'
 import ResponsibleGambling from '../../src/pages/ResponsibleGambling.jsx'
 import { slate, match } from '../fixtures.mjs'
@@ -59,7 +59,9 @@ describe('the break screen', () => {
     unmount()
     await visit(UNTIL)
     await screen.findByRole('heading', { name: 'You are taking a break' })
-    await screen.findByText(/^Updated /) // the slate is there
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).startsWith('/api/slate'))).toBe(true))
+    await new Promise((r) => { setTimeout(r, 50) }) // the slate is there
+    expect(screen.queryByText(/^Updated /)).toBeNull()
     expect(screen.queryByText(/A tracked bet settled/)).toBeNull()
     window.localStorage.clear()
   })
@@ -82,6 +84,68 @@ describe('the break screen', () => {
     expect(await screen.findByRole('heading', { name: 'You are taking a break' })).toBeInTheDocument()
     expect(screen.getByText(/closed on this browser until then/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+  })
+
+  /** The API refuses everything but the session during a break; the saved copy of the matches stays reachable. */
+  const refusing = (/** @type {() => object} */ session) => {
+    const day = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [match({ home: 'Arsenal', away: 'Chelsea' })] }])
+    const get = vi.fn((/** @type {string} */ url) => {
+      const { pathname } = new URL(url, 'http://localhost')
+      const s = /** @type {{ user?: { excludedUntil?: string } | null, breakUntil?: string }} */ (session())
+      if (pathname === '/api/auth/session') return json(s)
+      if (pathname === '/api/health') return json({ status: 'ok', redis: true })
+      if (pathname.startsWith('/data/')) return json(pathname.includes('dates') ? [] : day)
+      if (s.breakUntil || s.user?.excludedUntil) return json({ error: 'self_excluded', until: UNTIL }, 403)
+      return pathname === '/api/slate' ? json(day) : pathname === '/api/dates' ? json([]) : json({ error: 'not_found' }, 404)
+    })
+    vi.stubGlobal('fetch', get)
+    return get
+  }
+  const search = async (/** @type {string} */ text) => {
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const dialog = await screen.findByRole('dialog', { name: 'Command palette' })
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: text } })
+    return dialog
+  }
+
+  it('search says a break is running and until when, and lists no match or closed page (iteration 190, U3)', async () => {
+    const get = refusing(() => ({ user: null, breakUntil: UNTIL }))
+    window.history.replaceState(null, '', '/')
+    render(<App />)
+    await screen.findByRole('heading', { name: 'You are taking a break' })
+    const dialog = await search('')
+    const names = () => within(dialog).queryAllByRole('option').map((o) => o.textContent)
+    expect(names()).toEqual(['Responsible gambling', expect.stringMatching(/^Switch to/)])
+    const box = within(dialog).getByRole('combobox')
+    expect(box).toHaveAccessibleDescription(`You are taking a break until ${fmtUntil(UNTIL)}. Matches and predictions cannot be searched until then.`)
+    for (const text of ['ars', 'builder', 'refresh']) {
+      fireEvent.change(box, { target: { value: text } })
+      expect(names(), text).toEqual([])
+      expect(within(dialog).getByText(/^You are taking a break until/)).toBeInTheDocument()
+    }
+    fireEvent.change(box, { target: { value: 'help' } })
+    expect(names()).toEqual(['Responsible gambling'])
+    // The refusal is an answer: no saved copy of the matches is fetched, and nothing hints at one.
+    expect(get.mock.calls.map(([u]) => u).filter((u) => u.startsWith('/data/'))).toEqual([])
+    expect(screen.queryByText('Snapshot')).toBeNull()
+    expect(screen.queryByText(/^Updated /)).toBeNull()
+    expect(screen.queryByRole('link', { name: /^Accumulator builder, / })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Refresh data' })).toBeNull()
+  })
+
+  it('a tab open when the break began elsewhere shows the break screen at its next refresh (iteration 190)', async () => {
+    let session = /** @type {object} */ ({ user: USER })
+    const get = refusing(() => session)
+    window.history.replaceState(null, '', '/predictions')
+    render(<App />)
+    await screen.findAllByText('Arsenal')
+    session = { user: { ...USER, excludedUntil: UNTIL } }
+    get.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh data' }))
+    expect(await screen.findByRole('heading', { name: 'You are taking a break' })).toBeInTheDocument()
+    expect(screen.queryByText('Arsenal')).toBeNull()
+    expect(within(await search('ars')).queryAllByRole('option')).toEqual([])
+    expect(get.mock.calls.map(([u]) => u).filter((u) => u.startsWith('/data/'))).toEqual([])
   })
 
   it('is not shown without a running break (the API omits excludedUntil once it ends)', async () => {

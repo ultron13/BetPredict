@@ -74,6 +74,13 @@ it('an account that has not accepted is asked first; accepting opens the page', 
     'POST /api/auth/terms': () => (fail ? [409, { type: 'urn:betpredict:problem:terms_changed', detail: 'The terms have changed. Reload the page to read the current ones.' }] : [200, { user: ANN }]),
   })
   expect(await screen.findByRole('heading', { name: 'Our terms of use have changed' })).toBeInTheDocument()
+  // Search offers only what is open until they are accepted (iteration 190).
+  await user.keyboard('{Control>}k{/Control}')
+  const dialog = await screen.findByRole('dialog', { name: 'Command palette' })
+  expect(within(dialog).getByRole('combobox')).toHaveAccessibleDescription('Accept the terms of use to search matches and predictions.')
+  expect(within(dialog).queryByRole('option', { name: /Accumulator builder/ })).toBeNull()
+  expect(within(dialog).getByRole('option', { name: /Terms of use/ })).toBeInTheDocument()
+  await user.keyboard('{Escape}')
   await user.click(screen.getByRole('button', { name: 'I accept the terms of use' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Reload the page')
   // The terms themselves stay readable, and the account menu is there to leave by.

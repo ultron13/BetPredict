@@ -46,7 +46,6 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182, U21 (its button) and U22 in 183, U18's internal words and U20 in 184, the rest of U18 in 185 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 11 | Left from iteration 183: a break started from the terms, privacy or cookies page closes the dialog without a message, as those pages stay open during a break. Only once they are published (drafts show the break screen); fix with GO_LIVE 4.3 | read |
 
@@ -1561,6 +1560,16 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Search and the top bar during a break (iteration 190, 2026-12-31; UX_REVIEW U3, register row 8).**
+  - **Cause:** the API refuses a break with 403, which `loadWithFallback` took for an outage, so it fetched the saved copy
+    of the matches; search then listed them where that copy exists, or nothing without a reason where it does not.
+  - `self_excluded` is now an answer, like "no such day": no saved copy is tried. While a break (or terms not yet accepted)
+    holds the pages, `App.jsx` treats the slate as absent, so nothing on screen can use one a tab already had.
+  - Search says "You are taking a break until ..." and offers only what is open: the support page (and published legal
+    pages) and the theme. The top bar drops "Updated", the data's origin, Refresh and the builder link.
+  - **Found on the way:** a tab open when the break began on another device kept its matches, and a refresh showed the
+    saved ones. It now asks the server again (`recheck` in `useAuth.js`) and shows the break screen.
+  - Tests: three UI tests and one browser test, and a real 24-hour break in the locally running app.
 - [x] **The *Best price* table fits its column (iteration 189, 2026-12-31; register row 12).**
   - The column is about 290 px wide on phones and on desktop alike; six columns with 413 px too much (long names, 375 px)
     put EV off the side, in a box the keyboard could not scroll.

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, CornerDownLeft, Users } from 'lucide-react'
 import { ICON } from './ui.jsx'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
+import { fmtUntil } from './SelfExclusion.jsx'
 import { teamKey } from '../../shared/identity.mjs'
 
 const MAX_TEAMS = 8
@@ -49,7 +50,8 @@ export function paletteItems(commands, matches, query) {
 }
 
 /**
- * @typedef {{ onClose: () => void, commands: Parameters<typeof paletteItems>[0], matches?: Parameters<typeof paletteItems>[1], onTeam: (team: string) => void }} PaletteProps
+ * @typedef {{ onClose: () => void, commands: Parameters<typeof paletteItems>[0], matches?: Parameters<typeof paletteItems>[1], onTeam: (team: string) => void,
+ *   held?: boolean, breakUntil?: string | null }} PaletteProps `held`: a break (until `breakUntil`) or terms not yet accepted close the pages (iteration 190)
  * @param {{ open: boolean } & PaletteProps} props
  */
 export function CommandPalette({ open, ...props }) {
@@ -57,7 +59,7 @@ export function CommandPalette({ open, ...props }) {
 }
 
 /** @param {PaletteProps} props */
-function PaletteDialog({ onClose, commands, matches = [], onTeam }) {
+function PaletteDialog({ onClose, commands, matches = [], onTeam, held = false, breakUntil = null }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const dialogRef = useRef(/** @type {HTMLDivElement | null} */ (null))
@@ -95,14 +97,20 @@ function PaletteDialog({ onClose, commands, matches = [], onTeam }) {
             aria-controls="palette-list"
             aria-activedescendant={items[active] ? `palette-${items[active].id}` : undefined}
             aria-autocomplete="list"
-            aria-label="Search pages, actions and teams"
-            placeholder="Search pages, actions and teams…"
+            aria-label={held ? 'Search open pages' : 'Search pages, actions and teams'}
+            aria-describedby={held ? 'palette-note' : undefined}
+            placeholder={held ? 'Search open pages…' : 'Search pages, actions and teams…'}
             value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0) }}
             onKeyDown={onKeyDown}
           />
           <kbd>Esc</kbd>
         </div>
+        {held && (
+          <p id="palette-note" className="palette-empty">
+            {breakUntil ? <>You are taking a break until <strong>{fmtUntil(breakUntil)}</strong>. Matches and predictions cannot be searched until then.</> : 'Accept the terms of use to search matches and predictions.'}
+          </p>
+        )}
         <ul id="palette-list" ref={listRef} role="listbox" aria-label="Results" className="palette-list">
           {items.map((item, i) => {
             const header = item.group !== items[i - 1]?.group ? item.group : null
@@ -127,7 +135,7 @@ function PaletteDialog({ onClose, commands, matches = [], onTeam }) {
             )
           })}
         </ul>
-        {!items.length && <p className="palette-empty" role="status">No page, action or team matches “{query}”.</p>}
+        {!items.length && <p className="palette-empty" role="status">{held ? 'No open page' : 'No page, action or team'} matches “{query}”.</p>}
         <p className="palette-foot" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> move <kbd>Enter</kbd> open <kbd>Esc</kbd> close</p>
       </div>
     </div>
