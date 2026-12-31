@@ -11,6 +11,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- The *Best price* table of an opened match fits its column: the value (EV) figures were cut off at the side.
+- A long team name on a *Follow* button no longer makes a small phone's page scroll sideways.
 - Opening a match with bookmaker prices on a phone no longer makes the page scroll sideways.
 - Changing your email address either happens or does not: a change cut off half-way no longer keeps the new address from being used.
 - *Results*, *Performance* and *Data sources* no longer ask for a script file that does not exist when opened directly.

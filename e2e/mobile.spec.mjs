@@ -507,3 +507,32 @@ test('an opened match with bookmaker prices does not scroll the page sideways, a
   await expect(page.getByRole('table', { name: 'Best price value for Celtics vs Knicks' })).toBeVisible()
   await noSideways(page)
 })
+
+test('an opened match\'s price tables fit their column, with long names, at phone and desktop widths (iteration 189)', async ({ page }) => {
+  await adult(page)
+  await page.route('**/api/slate*', async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const game = body.sports?.flatMap((s) => s.matches).find((m) => m.home === 'Celtics')
+    if (!game) return route.fulfill({ response: res, json: body }) // another day
+    const at = (hours) => new Date(E2E_NOW.getTime() - hours * 3_600_000).toISOString()
+    const commenceAt = at(-48)
+    Object.assign(game, { home: 'Borussia Mönchengladbach Reserves', away: 'Wolverhampton Wanderers', probsSource: 'market', probs: { home: 0.62, away: 0.38 } })
+    game.market = { snapshotAt: at(1), commenceAt, intervalBooks: 3, intervals: { home: [0.6, 0.64] }, best: { home: { price: 1.62, book: 'William Hill Sportsbook' }, away: { price: 12.5, book: 'Betfair' } } }
+    game.forecasts = { market: { probs: [0.58, 0.42], snapshotAt: at(9), commenceAt } }
+    game.closing = { probs: { home: 0.62, away: 0.38 }, snapshotAt: at(1), commenceAt }
+    await route.fulfill({ response: res, json: body })
+  })
+  await page.goto('/predictions')
+  await page.getByRole('button', { name: /^Borussia Mönchengladbach Reserves v / }).click()
+  const best = page.getByRole('table', { name: /^Best price value for Borussia/ })
+  const move = page.getByRole('table', { name: /^First and latest market chance for Borussia/ })
+  for (const width of [375, 320, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const table of [best, move]) {
+      const extra = () => table.evaluate((t) => { const box = t.closest('.market-value'); return box.scrollWidth - box.clientWidth })
+      await expect.poll(extra, { message: `${width} px` }).toBeLessThanOrEqual(0)
+    }
+    await noSideways(page)
+  }
+})

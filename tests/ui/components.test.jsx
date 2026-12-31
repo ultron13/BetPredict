@@ -187,10 +187,12 @@ describe('comparison and breakdown', () => {
     expect(byProvider['BetPredict Model'].textContent).toBe('—') // the model's own fair price is no bet
     expect(byProvider.SportsMole.textContent).toBe('—') // not a result pick
     // The market panel's best-price table: implied vs estimate, fair odds, EV.
-    const [home, draw] = within(value).getAllByRole('row').slice(1)
-    expect(home).toHaveTextContent('Arsenal')
+    // Each outcome's name heads its own row of figures, so the table fits a phone (iteration 189).
+    const [home, draw] = within(value).getAllByRole('rowgroup').slice(1)
+    expect(within(home).getByRole('rowheader')).toHaveTextContent('Arsenal')
+    expect(within(value).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Best price', 'Estimate (95%)', 'Fair odds', 'EV'])
     expect(home).toHaveTextContent('Book A')
-    expect(home).toHaveTextContent('45.5%') // 1 / 2.2
+    expect(home).toHaveTextContent('45.5% implied') // 1 / 2.2
     expect(home).toHaveTextContent('47.0–53.0%')
     expect(home).toHaveTextContent('+EV')
     expect(draw).toHaveTextContent('−7.5%No interval')

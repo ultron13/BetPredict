@@ -6,6 +6,7 @@ import { tipValue, valueAt, evText } from '../../shared/value.mjs'
 import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { marketMove } from '../../shared/closing.mjs'
 import { fmtDateShort, fmtDateTime } from '../lib/format.js'
+import { TableScroll } from './ui.jsx'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 
 /** @param {string} o @param {string | null | undefined} home @param {string | null | undefined} away */
@@ -40,6 +41,8 @@ export function EvCell({ value }) {
 }
 
 /**
+ * Each outcome's name has a row of its own above its figures: the column is about 290 px wide on phones
+ * and on desktop alike, and six columns pushed EV off its side (iteration 189).
  * The best price on offer for each outcome against the market's margin-free probability:
  * implied vs estimated probability (with the 95 % interval across bookmakers), fair odds and EV.
  */
@@ -61,38 +64,35 @@ export function MarketValue({ match }) {
   }).filter((r) => r != null)
   if (!rows.length) return null
   return (
-    <div className="market-value">
-      <table className="mini-table value-table">
+    <TableScroll className="market-value">
+      <table className="mini-table value-table value-best">
         <caption className="sr-only">Best price value for {home} vs {away}</caption>
         <thead>
           <tr>
-            <th scope="col">Outcome</th>
             <th scope="col" className="ta-r">Best price</th>
-            <th scope="col" className="ta-r">Implied</th>
             <th scope="col" className="ta-r">Estimate (95%)</th>
             <th scope="col" className="ta-r">Fair odds</th>
             <th scope="col" className="ta-r">EV</th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map(({ k, best, v }) => (
-            <tr key={k}>
-              <th scope="row">{outcomeName(k, home, away)}</th>
-              <td className="num ta-r" title={best.book}>{fmtOdds(best.price)}<span className="value-book">{best.book}</span></td>
-              <td className="num ta-r">{pctText(v.implied)}</td>
+        {rows.map(({ k, best, v }) => (
+          <tbody key={k}>
+            <tr><th scope="rowgroup" colSpan={4}>{outcomeName(k, home, away)}</th></tr>
+            <tr>
+              <td className="num ta-r">{fmtOdds(best.price)}<span className="value-book">{best.book}</span><span className="value-book">{pctText(v.implied)} implied</span></td>
               <td className="num ta-r">{pctText(v.p)}{v.probInterval && <span className="value-range">{pctRange(v.probInterval[0] * 100, v.probInterval[1] * 100, 1)}</span>}</td>
               <td className="num ta-r">{fmtOdds(v.fairOdds)}</td>
               <td className="ta-r"><EvCell value={v} /></td>
             </tr>
-          ))}
-        </tbody>
+          </tbody>
+        ))}
       </table>
       <p className="note">
         EV is the average return per unit staked at the best price if the margin-free consensus is right.
         The range is a 95% interval across {market?.intervalBooks ? `${market.intervalBooks} bookmakers` : 'the bookmakers'}; +EV only when the whole range is above zero.
         An estimate, not a guarantee.
       </p>
-    </div>
+    </TableScroll>
   )
 }
 
@@ -111,7 +111,7 @@ export function MarketMove({ match, started }) {
   /** @param {number | undefined} p */
   const cell = (p = 0) => <td className="num ta-r">{pctText(p)}<span className="value-range">{fmtOdds(1 / p)}</span></td>
   return (
-    <div className="market-value">
+    <TableScroll className="market-value">
       <table className="mini-table value-table">
         <caption className="sr-only">First and {lastName.toLowerCase()} market chance for {match.home} vs {match.away}</caption>
         <thead>
@@ -132,7 +132,7 @@ export function MarketMove({ match, started }) {
         {started ? 'Closing is the last price we saw before kick-off.' : 'Latest is the last price we have seen so far.'}{' '}
         We do not watch prices all day, so we can miss changes in between. A change does not tell you who will win.
       </p>
-    </div>
+    </TableScroll>
   )
 }
 

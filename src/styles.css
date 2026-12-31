@@ -280,6 +280,9 @@ html { scroll-padding-top: 104px; }
   border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   font-weight: 500; cursor: pointer; white-space: nowrap;
 }
+/* A button that names a team can be wider than a small phone: "Follow <long name>" wraps (iteration 189). */
+.toolbar .btn--ghost { max-width: 100%; white-space: normal; text-align: left; }
+.toolbar .btn--ghost svg { flex: none; }
 .btn:hover { border-color: var(--line-strong); background: var(--surface-2); }
 .btn--ghost { border-color: transparent; background: transparent; color: var(--link); padding: 4px 8px; }
 .btn--ghost:hover { background: var(--line-soft); border-color: transparent; }
@@ -1257,9 +1260,6 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .ev-badge.is-neg { background: var(--lost-bg); color: var(--lost); }
 .ev-badge.is-unc { background: var(--pending-bg); color: var(--pending); }
 .ev-badge.is-unr { background: var(--void-bg); color: var(--void); }
-.market-value { position: relative; margin-top: 8px; overflow-x: auto; }
-.value-table td, .value-table th { white-space: nowrap; }
-.value-table th.ta-r { padding: 2px 0 2px 14px; text-align: right; }
 .value-book, .value-range { display: block; font-size: 11px; color: var(--ink-3); }
 
 /* Self-exclusion (Phase 4): the break screen and the account-settings form. */
