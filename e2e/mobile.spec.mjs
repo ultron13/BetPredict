@@ -560,3 +560,28 @@ test('goal trends of an opened match fit a phone, with long names (iteration 191
   }
   expect(await axeViolations(page)).toEqual([])
 })
+
+test('expected and actual fits a phone with large sums and many bets (iteration 192)', async ({ page }) => {
+  await adult(page)
+  await page.goto('/tracker')
+  await page.evaluate(() => {
+    // Forty settled bets with stored results: one in four won, at 2.50.
+    const key = (i) => `2026-12-01|football|m${i}|Match Result|Arsenal to win`
+    const bets = Array.from({ length: 40 }, (_, i) => ({
+      id: `b${i}`, name: `Bet ${i}`, stake: 12500, currency: 'R', savedAt: '2026-12-01T08:00:00Z', placedAt: `2026-12-01T08:${10 + i}:00Z`, results: { [key(i)]: i % 4 ? 'lost' : 'won' },
+      legs: [{ key: key(i), date: '2026-12-01', sport: 'football', matchId: `m${i}`, home: 'Arsenal', away: 'Leeds', market: 'Match Result', pick: 'Arsenal to win', odds: 2.5, oddsKind: 'bookmaker' }],
+    }))
+    window.localStorage.setItem('betpredict.saved.v1', JSON.stringify(bets))
+  })
+  await page.reload()
+  const box = page.getByRole('region', { name: 'Expected and actual' })
+  await expect(box).toContainText(/Wins the prices implied\s*16\.0\s*of 40 bets/)
+  await expect(box).toContainText(/Actual wins\s*10\s*of 40 bets/)
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 740 })
+    const cut = await box.evaluate((el) => [...el.querySelectorAll('dt, dd, small, span')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map((x) => x.textContent))
+    expect(cut, `${width} px`).toEqual([])
+    await noSideways(page)
+  }
+  expect(await axeViolations(page)).toEqual([])
+})

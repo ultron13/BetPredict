@@ -269,6 +269,42 @@ describe('Bet tracker', () => {
     expect(value('Current run')).toBe('1 loss')
   })
 
+  it('expected and actual: implied wins, wins, the range from luck and the total cost (iteration 192)', () => {
+    const priced = (/** @type {ReturnType<typeof leg>} */ l) => ({ ...l, oddsKind: 'bookmaker' })
+    const bets = [
+      saved('a', 'One', [priced(leg('w', 'Arsenal', 'Chelsea', 2))]),
+      saved('b', 'Two', [priced(leg('l', 'Leeds', 'Hull', 4))]),
+      saved('c', 'Three', [priced(leg('l', 'Leeds', 'Hull', 4))]),
+      saved('d', 'Ours', [leg('l', 'Leeds', 'Hull', 2)]),
+      saved('e', 'Open', [priced(leg('p', 'Derby', 'Stoke', 2))]),
+    ]
+    const show = (/** @type {object[]} */ list) => {
+      window.localStorage.setItem(SAVED_KEY, JSON.stringify(list))
+      const s = testSlate()
+      return render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    }
+    const value = (/** @type {string} */ label) => within(screen.getByRole('region', { name: 'Expected and actual' })).getByText(label).nextElementSibling.textContent
+    const first = show(bets)
+    expect(value('Wins the prices implied')).toBe('1.0 of 3 bets')
+    expect(value('Actual wins')).toBe('1 of 3 bets')
+    expect(value('Usual range from luck alone')).toBe('0 to 3 wins, 95 times in 100') // all three win 1 time in 32, 3.1 %: over the 2.5 % cut off at each end
+    expect(value('Total cost')).toBe('R200.00 R400.00 staked, R200.00 returned')
+    expect(screen.getByText(/Not counted here: 1 settled bet whose/)).toBeInTheDocument()
+    first.unmount()
+
+    const winner = show([bets[0]])
+    expect(value('Total cost')).toBe('None R100.00 staked, R200.00 returned')
+    expect(screen.queryByText(/Not counted here/)).toBeNull()
+    winner.unmount()
+
+    const mixed = show([bets[0], { ...bets[1], currency: '£' }]) // several currencies have no one cost
+    expect(within(screen.getByRole('region', { name: 'Expected and actual' })).queryByText('Total cost')).toBeNull()
+    mixed.unmount()
+
+    show([bets[4]]) // nothing settled
+    expect(screen.queryByRole('region', { name: 'Expected and actual' })).toBeNull()
+  })
+
   it('sorts tracked bets by column, announcing the order', async () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([
       saved('a', 'Winner', [leg('w', 'Arsenal', 'Chelsea', 2.5)], { placedAt: '2026-12-04T09:00:00Z' }),

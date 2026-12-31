@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { betHighlights, betsInPeriod, BET_PERIODS, profitSeries, summaryBySize } from '../../shared/bet-history.mjs'
+import { betHighlights, expectedWins, betsInPeriod, BET_PERIODS, profitSeries, summaryBySize } from '../../shared/bet-history.mjs'
 import { settleSlip, settleTracked, isValidCashOut, trackerSummary, cleanResults, gradeWithStored, selectionKey } from '../../shared/slip.mjs'
 import { accumulatorHistory } from '../../scripts/lib/stats.mjs'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
@@ -181,6 +181,38 @@ describe('betsInPeriod', () => {
     expect(betsInPeriod(bets, 90, now)).toHaveLength(5)
     expect(betsInPeriod(bets, null, now)).toBe(bets)
     expect(BET_PERIODS.map((p) => p.key)).toEqual(['all', '7', '30', '90'])
+  })
+})
+
+describe('expectedWins (iteration 192)', () => {
+  const bet = (/** @type {string} */ status, /** @type {ReturnType<typeof leg>[]} */ legs, /** @type {string[]} */ grades, extra = {}) => ({ status, legs, grades, ...extra })
+  const two = (/** @type {string} */ status, extra = {}) => bet(status, [leg(2, extra)], [status])
+
+  it('adds up the chances the prices imply, with the range luck alone gives', () => {
+    const x = expectedWins([two('won'), two('won'), two('lost'), bet('lost', [leg(4), leg(2)], ['lost', 'won'])])
+    expect(x).toMatchObject({ bets: 4, won: 2, leftOut: 0 })
+    expect(x.expected).toBeCloseTo(0.5 * 3 + 0.125, 10)
+    // Ten even chances: P(0 or 1 win) = 11/1024 = 1.07 %, P(up to 2) = 5.5 %, so 2 to 8.
+    expect(expectedWins(Array.from({ length: 10 }, () => two('lost')))).toMatchObject({ expected: 5, won: 0, range: { low: 2, high: 8 } })
+  })
+  it('a void selection counts at its other prices, never with one price for the whole bet', () => {
+    expect(expectedWins([bet('won', [leg(2), leg(4)], ['won', 'void'])])).toMatchObject({ bets: 1, expected: 0.5 })
+    expect(expectedWins([bet('won', [leg(2), leg(4)], ['won', 'void'], { totalOdds: 7 })])).toMatchObject({ bets: 0, leftOut: 1 })
+    expect(expectedWins([bet('won', [leg(null), leg(4)], ['won', 'won'], { totalOdds: 8 })])).toMatchObject({ bets: 1, expected: 0.125 })
+  })
+  it('what is left out does not depend on how the bet ended', () => {
+    const out = (/** @type {ReturnType<typeof bet>} */ b) => expect(expectedWins([b])).toEqual({ bets: 0, won: 0, expected: 0, range: null, leftOut: 1 })
+    out(bet('lost', [leg(2), leg(3)], ['lost', 'pending'])) // already lost; the same bet winning would still be open
+    out(bet('lost', [leg(2), leg(3)], ['lost', 'no_source']))
+    for (const pick of ['Over 2.75', 'Inter -0.5, -1', 'Inter +0.25']) for (const g of ['won', 'lost']) out(bet(g, [leg(2, { pick })], [g]))
+    out(bet('won', [leg(2)], ['half-won']))
+    out(bet('won', [leg(null)], ['won']))
+    out(two('won', { oddsKind: 'model-fair' })) // our own price: not something a bookmaker implied
+    out(bet('won', [leg(2, { matchId: 'same' }), leg(3, { matchId: 'same' })], ['won', 'won'])) // linked
+    expect(expectedWins([two('won', { pick: 'Over 2.5' })]).bets).toBe(1)
+  })
+  it('open, void and cashed-out bets are neither counted nor left out', () => {
+    expect(expectedWins([bet('pending', [leg(2)], ['pending']), bet('void', [leg(2)], ['void']), bet('cashed', [leg(2)], ['won'])])).toMatchObject({ bets: 0, leftOut: 0, range: null })
   })
 })
 

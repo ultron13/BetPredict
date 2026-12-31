@@ -8,7 +8,7 @@ import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScro
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
 import { CURRENCIES, MAX_STAKE, MAX_TOTAL_ODDS, MIN_ODDS, fmtMoney as money, parseDecimal, gradeWithStored, settleTracked, trackerSummary } from '../../shared/slip.mjs'
-import { BET_PERIODS, betsInPeriod, betHighlights, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/bet-history.mjs'
+import { BET_PERIODS, betsInPeriod, betHighlights, expectedWins, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/bet-history.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import SpendLimit from '../components/SpendLimit.jsx'
@@ -287,6 +287,7 @@ function MyBets({ slate, go }) {
         <Figure label="ROI" value={sum.roi != null ? fmtPct(sum.roi) : '—'} note={`Profit ÷ settled stake · ${nText(sum.settledWithStake)}`} />
       </dl>
       {mixed && <p className="acca-note">Your bets use more than one currency; the totals add the amounts as entered, so they carry no currency symbol.</p>}
+      <ExpectedActual bets={bets} sum={sum} currency={mixed ? null : currency} />
       <Highlights bets={bets} mixed={mixed} />
       <SizeBreakdown bets={bets} currency={mixed ? null : currency} />
       {!mixed && (
@@ -402,6 +403,45 @@ function MyBets({ slate, go }) {
         Tracked bets are kept {where}.
       </p>
     </>
+  )
+}
+
+/**
+ * The wins the prices implied beside the wins, what luck alone would give, and what the bets have cost
+ * (iteration 192). Neutral in colour and wording: no target, and nothing to bet on.
+ * @param {{ bets: Bet[], sum: ReturnType<typeof trackerSummary>, currency: string | null }} props `currency`: null when the bets use several
+ */
+function ExpectedActual({ bets, sum, currency }) {
+  const x = useMemo(() => expectedWins(bets), [bets])
+  const cost = currency != null && sum.settledWithStake > 0
+  if (!x.bets && !cost) return null
+  const ofBets = `of ${x.bets} ${x.bets === 1 ? 'bet' : 'bets'}`
+  return (
+    <section aria-labelledby="ea-title" className="tracker-chart">
+      <h3 id="ea-title" className="subhead">Expected and actual</h3>
+      <dl className="mini-figures highlights">
+        {x.range && (
+          <>
+            <div><dt>Wins the prices implied</dt><dd><span className="num">{x.expected.toFixed(1)}</span> <small className="muted">{ofBets}</small></dd></div>
+            <div><dt>Actual wins</dt><dd><span className="num">{x.won}</span> <small className="muted">{ofBets}</small></dd></div>
+            <div><dt>Usual range from luck alone</dt><dd><span className="num">{x.range.low === x.range.high ? x.range.low : `${x.range.low} to ${x.range.high}`}</span> <small className="muted">wins, 95 times in 100</small></dd></div>
+          </>
+        )}
+        {cost && (
+          <div>
+            <dt>Total cost</dt>
+            <dd><span className="num">{sum.profit < 0 ? money(-sum.profit, currency) : 'None'}</span> <small className="muted">{money(sum.staked, currency)} staked, {money(sum.returned, currency)} returned</small></dd>
+          </div>
+        )}
+      </dl>
+      {x.range && (
+        <p className="muted stats-note">
+          Odds of 2.00 imply a win 1 time in 2. Prices include the bookmaker’s margin, so expect somewhat fewer wins than they imply.
+          Wins inside the usual range look no different from luck; bets that share a match make the real range wider. None of this predicts your next bet.
+          {x.leftOut > 0 && ` Not counted here: ${x.leftOut} settled ${x.leftOut === 1 ? 'bet' : 'bets'} whose prices or results do not give one clear chance of winning.`}
+        </p>
+      )}
+    </section>
   )
 }
 

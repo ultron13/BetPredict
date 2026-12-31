@@ -1560,6 +1560,15 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Expected and actual in the Bet tracker (iteration 192, 2026-12-31; PRODUCT_FEATURES of 2026-12-28, 2).**
+  - New section above *Highs and lows*: the wins the prices implied, the actual wins, the range luck alone gives (95 in 100,
+    `kOfN`), and the total cost (staked less returned; not with several currencies). It follows the reporting period. The
+    longest losing run, also in the proposal, was already there (168).
+  - `expectedWins` in `shared/bet-history.mjs`. Which bets count never depends on how they ended: a lost bet is known before
+    its other selections finish, so counting it early would lean the comparison towards losses. Left out, and counted in the
+    note: quarter lines, estimated prices only, linked selections without one price, a void selection under one price.
+  - The note says prices include the margin, that bets sharing a match widen the range, and that nothing here predicts.
+  - Tests: ranges worked out by hand in `tracker.test.mjs`, `tracker.test.jsx`, a phone test in `mobile.spec.mjs`.
 - [x] **Goal trends on an opened match (iteration 191, 2026-12-31; PRODUCT_FEATURES of 2026-12-28, 1).**
   - *Match statistics* shows, for each team, how many of its games this season in this competition went over 2.5 goals,
     saw both teams score, and ended without a goal against, as "7 of 11", with the same at home or away, and the days

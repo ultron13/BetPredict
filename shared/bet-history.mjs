@@ -2,7 +2,8 @@
 // size and category. Apart from slip.mjs (iteration 150) because the main script carries that file
 // and only the Tracker and the server read these.
 import { toCents, fromCents } from './money.mjs'
-import { trackerSummary } from './slip.mjs'
+import { slipSummary, trackerSummary } from './slip.mjs'
+import { kOfN } from './acca-math.mjs'
 
 /** @typedef {import('./slip.mjs').TrackedBet} TrackedBet */
 
@@ -33,6 +34,41 @@ export function betHighlights(bets) {
     longest[kind] = Math.max(longest[kind], run.length)
   }
   return { biggestWin, biggestLoss, longestOdds, bestStreak: longest.won, worstStreak: longest.lost, current: run.length ? run : null }
+}
+
+/** A quarter line ("Over 2.75", "Inter -0.5, -1"): it can half win, so its price implies no one chance of winning. */
+const QUARTER_LINE = /\.[27]5(?!\d)|\d\s*,\s*[+-]?\d/
+
+/**
+ * The wins the prices of a person's bets implied, beside the wins (iteration 192). Which bets count never
+ * depends on how they ended: a bookmaker's or the person's own prices, no quarter line, and every selection
+ * decided, as a lost bet is known before a won one. A void selection leaves the bet at its other prices; with
+ * one price for the whole bet, what is left has no known price. `range`: the wins that chance alone
+ * would give 95 times in 100, for bets that share no match. `leftOut`: won or lost bets not counted.
+ * @param {Array<Omit<TrackedBet, 'legs'> & { legs: import('./slip.mjs').SlipLeg[], grades: string[], totalOdds?: number | null }>} bets
+ */
+export function expectedWins(bets) {
+  const decided = bets.filter((b) => b.status === 'won' || b.status === 'lost')
+  /** @type {number[]} */
+  const chances = []
+  let won = 0
+  for (const b of decided) {
+    const legs = b.legs.filter((_, i) => b.grades[i] !== 'void')
+    if (b.legs.some((l, i) => !['won', 'lost', 'void'].includes(b.grades[i]) || QUARTER_LINE.test(String(l.pick)))) continue
+    if (b.totalOdds != null && legs.length < b.legs.length) continue
+    if (slipSummary(b).impliedChance == null) continue // unpriced, estimated prices only, or linked selections
+    const chance = slipSummary({ legs, totalOdds: b.totalOdds }).impliedChance
+    if (chance == null) continue
+    chances.push(chance)
+    if (b.status === 'won') won++
+  }
+  let cum = 0
+  const cdf = kOfN(chances).map((p) => (cum += p))
+  const at = (/** @type {number} */ q) => { const k = cdf.findIndex((c) => c >= q); return k < 0 ? chances.length : k }
+  return {
+    bets: chances.length, won, expected: chances.reduce((a, p) => a + p, 0),
+    range: chances.length ? { low: at(0.025), high: at(0.975) } : null, leftOut: decided.length - chances.length,
+  }
 }
 
 /** Tracker reporting periods: days back from now (null = all time). */
