@@ -1560,6 +1560,15 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Goal trends on an opened match (iteration 191, 2026-12-31; PRODUCT_FEATURES of 2026-12-28, 1).**
+  - *Match statistics* shows, for each team, how many of its games this season in this competition went over 2.5 goals,
+    saw both teams score, and ended without a goal against, as "7 of 11", with the same at home or away, and the days
+    since its last game. Counts, not percentages; under 6 games is called a small sample.
+  - `goalTrends` in `scripts/lib/match-stats.mjs` reads the results already downloaded (no extra request), on the 90-minute
+    score, before kick-off only. World Cup and Euros have no home or away line (neutral grounds). A day saved before shows
+    no table. About 29 B gzip per covered match in `/api/slate`. The assistant's match statistics carry the counts too.
+  - The teams are the columns, so it fits 320 px. The sample data now has form, meetings and trends.
+  - Tests: counts worked out by hand in `stats-provider.test.mjs`, `match-stats.test.jsx`, a phone test with long names.
 - [x] **Search and the top bar during a break (iteration 190, 2026-12-31; UX_REVIEW U3, register row 8).**
   - **Cause:** the API refuses a break with 403, which `loadWithFallback` took for an outage, so it fetched the saved copy
     of the matches; search then listed them where that copy exists, or nothing without a reason where it does not.

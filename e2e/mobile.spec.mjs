@@ -536,3 +536,27 @@ test('an opened match\'s price tables fit their column, with long names, at phon
     await noSideways(page)
   }
 })
+
+test('goal trends of an opened match fit a phone, with long names (iteration 191)', async ({ page }) => {
+  await adult(page)
+  const counts = (games, over25, btts, cleanSheets) => ({ games, over25, btts, cleanSheets })
+  await page.route('**/api/slate*', async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const game = body.sports?.find((s) => s.key === 'football')?.matches[0]
+    if (!game) return route.fulfill({ response: res, json: body }) // another day
+    const side = (team, rest) => ({ team, table: null, form: null, trends: { all: counts(38, 21, 19, 11), venue: counts(19, 12, 10, 10), rest } })
+    Object.assign(game, { home: 'Trendhome', stats: { provider: 'football-data.org', retrievedAt: E2E_NOW.toISOString(), competition: { code: 'PL', name: 'Premier League' }, home: side('Borussia Mönchengladbach Reserves', 6), away: side('Wolverhampton Wanderers FC', 14), h2h: null } })
+    await route.fulfill({ response: res, json: body })
+  })
+  await page.goto('/predictions')
+  await page.getByRole('button', { name: /^Trendhome v / }).click()
+  const table = page.getByRole('table', { name: 'Goals in Premier League games this season' })
+  await expect(table.getByRole('row', { name: /^Over 2\.5 goals/ })).toContainText(/21 of 38\s*home 12 of 19/)
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 740 })
+    await expect.poll(() => table.evaluate((t) => t.parentElement.scrollWidth - t.parentElement.clientWidth), { message: `${width} px` }).toBeLessThanOrEqual(0)
+    await noSideways(page)
+  }
+  expect(await axeViolations(page)).toEqual([])
+})

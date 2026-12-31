@@ -733,6 +733,9 @@ season's finished matches. Each covered match gets `stats`:
 - **Form:** the team's last 5 results before kick-off in this competition this season, newest
   first, with goals. Computed from the results, not from the table's `form` field, whose
   availability on the free plan is not documented.
+- **Goal trends:** of the team's games before kick-off in this competition this season, how many went over 2.5
+  goals, saw both teams score, and ended without a goal against, on the 90-minute score: all games, and those at
+  home (home side) or away (away side; not in the World Cup and Euros), with the days since its last game there.
 - **Head-to-head:** this season's meetings in this competition, either venue. The provider's
   separate head-to-head resource is not described in its documentation, so it is not used.
 

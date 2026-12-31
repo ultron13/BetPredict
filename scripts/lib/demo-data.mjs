@@ -7,6 +7,7 @@ import { addDays, zonedToUtc } from '../../shared/dates.mjs'
 import { seasonRates } from '../../shared/match-combos.mjs'
 import { normName } from '../../shared/predictions.mjs'
 import { stampClosing } from '../../shared/closing.mjs'
+import { teamForm, headToHead, goalTrends, pastResults } from './match-stats.mjs'
 import { eventToEntry } from './odds-api.mjs'
 import { buildSlate, addOddsEntry } from './slate.mjs'
 
@@ -102,10 +103,17 @@ function draw(rand, options) {
   return options[0][0]
 }
 
-/** A season's earlier results of a league, for the goals Combos expects. @param {string[]} teams */
-function seasonResults(teams) {
-  return Array.from({ length: 16 }, (_, i) => addDays('2026-08-01', i)).flatMap((date) =>
-    pairings(teams, date).map(([home, away]) => ({ home: teams.indexOf(home), away: teams.indexOf(away), ...demoScore(date, 'football', home, away) })))
+/**
+ * A season's 16 earlier rounds of a league, the last four days before `date`, in football-data.org's shape.
+ * @param {string[]} teams @param {string} date @returns {import('./match-stats.mjs').FdMatch[]}
+ */
+function seasonResults(teams, date) {
+  const team = (/** @type {string} */ name) => ({ id: teams.indexOf(name), name })
+  return Array.from({ length: 16 }, (_, i) => addDays('2026-08-01', i)).flatMap((round, i) =>
+    pairings(teams, round).map(([home, away]) => {
+      const { hg, ag } = demoScore(round, 'football', home, away)
+      return { utcDate: `${addDays(date, (i - 16) * 4)}T15:00:00Z`, homeTeam: team(home), awayTeam: team(away), score: { fullTime: { home: hg, away: ag } } }
+    }))
 }
 
 /**
@@ -127,11 +135,11 @@ export function demoSlate(date, { now, tz }) {
   const football = new Map()
   /** @type {Map<string, import('./slate.mjs').Extra>} */
   const basketball = new Map()
-  /** @type {Map<string, { league: string, rates: ReturnType<typeof seasonRates> }>} */
+  /** @type {Map<string, object>} */
   const stats = new Map()
   let n = 0
   for (const [league, teams] of Object.entries(DEMO_LEAGUES)) {
-    const season = seasonResults(teams)
+    const season = seasonResults(teams, date)
     for (const [home, away] of pairings(teams, date)) {
       const { lambda, mu } = goalRates(home, away)
       const m = scoreMatrix(lambda, mu, 0)
@@ -158,7 +166,12 @@ export function demoSlate(date, { now, tz }) {
           : pick('sk', 'Both Teams To Score', draw(rand, [['Yes', p.btts ** 2], ['No', (1 - p.btts) ** 2]])))
       }
       addOddsEntry(football, { ...entry, tips, league, kickoffUtc })
-      stats.set(`${home}|${away}`, { league, rates: seasonRates(season, teams.indexOf(home), teams.indexOf(away)) })
+      const [h, a] = [teams.indexOf(home), teams.indexOf(away)]
+      const side = (/** @type {number} */ id, /** @type {'H' | 'A'} */ venue) => ({ team: teams[id], table: null, form: teamForm(season, id, kickoffUtc), trends: goalTrends(season, id, venue, kickoffUtc) })
+      stats.set(`${home}|${away}`, {
+        provider: 'Sample data', retrievedAt: at, competition: { code: 'SMP', name: league }, home: side(h, 'H'), away: side(a, 'A'),
+        rates: seasonRates(pastResults(season, kickoffUtc), h, a), h2h: headToHead(season, h, a, kickoffUtc),
+      })
     }
   }
   for (const [home, away] of pairings(DEMO_BASKETBALL, date)) {
@@ -182,7 +195,7 @@ export function demoSlate(date, { now, tz }) {
   }
   for (const m of slate.sports.find((s) => s.key === 'football')?.matches ?? []) {
     const s = stats.get(`${m.home}|${m.away}`)
-    if (s) m.stats = { provider: 'Sample data', retrievedAt: at, competition: { code: 'SMP', name: s.league }, home: { team: m.home, table: null, form: null }, away: { team: m.away, table: null, form: null }, rates: s.rates, h2h: null }
+    if (s) m.stats = s
   }
   stampClosing(slate)
   return slate

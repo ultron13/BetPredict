@@ -5,7 +5,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  createStatsClient, addMatchStats, memoryCache, teamForm, headToHead, tableRow, findFdMatch, FD_BASE, StatsError, fdWindowPath, fdSeasonPath,
+  createStatsClient, addMatchStats, memoryCache, teamForm, goalTrends, headToHead, tableRow, findFdMatch, FD_BASE, StatsError, fdWindowPath, fdSeasonPath,
 } from '../../scripts/lib/match-stats.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { runTool } from '../../server/slip-tools.mjs'
@@ -78,6 +78,22 @@ describe('pure helpers', () => {
     expect(headToHead(FINISHED_PL.matches, CHE.id, LIV.id)).toMatchObject({ homeWins: 0, draws: 0, awayWins: 1 })
     expect(headToHead([], 1, 2)).toEqual({ matches: [], homeWins: 0, draws: 0, awayWins: 0 })
   })
+  it('goal trends: all games before kick-off and those at the venue, with the days since the last (iteration 191)', () => {
+    const at = `${D}T15:00:00Z`
+    expect(goalTrends(FINISHED_PL.matches, ARS.id, 'H', at)).toEqual({ all: { games: 6, over25: 3, btts: 2, cleanSheets: 3 }, venue: { games: 4, over25: 2, btts: 1, cleanSheets: 2 }, rest: 6 })
+    expect(goalTrends(FINISHED_PL.matches, CHE.id, 'A', at)).toEqual({ all: { games: 3, over25: 1, btts: 1, cleanSheets: 0 }, venue: { games: 1, over25: 0, btts: 0, cleanSheets: 0 }, rest: 41 })
+    expect(goalTrends(FINISHED_PL.matches, CHE.id, null, at)).toMatchObject({ venue: null })
+    expect(goalTrends(FINISHED_PL.matches, 999, 'H', at)).toBeNull()
+    // Decided in extra time without its 90-minute score: not counted, but it was played.
+    const cup = { ...fin('2026-12-03', ARS, LIV, 3, 2), score: { duration: 'EXTRA_TIME', fullTime: { home: 3, away: 2 } } }
+    expect(goalTrends([...FINISHED_PL.matches, cup], ARS.id, 'H', at)).toMatchObject({ all: { games: 6 }, rest: 2 })
+  })
+  it('goal trends: a World Cup side has no home games', async () => {
+    const day = { matches: [{ ...DAY.matches[0], competition: { code: 'WC', name: 'FIFA World Cup' } }] }
+    const s = testSlate()
+    await addMatchStats(s, { client: createStatsClient({ apiKey: 'key', fetchImpl: fakeApi({ [fdWindowPath(D)]: day, [fdSeasonPath('WC')]: FINISHED_PL }) }), dateISO: D })
+    expect(partial(s.sports[0].matches[0].stats).home.trends).toMatchObject({ all: { games: 6 }, venue: null })
+  })
   it('table: the TOTAL row only; null for an unknown team or no table', () => {
     expect(tableRow(STANDINGS_PL, ARS.id)).toEqual({ position: 1, played: 14, won: 10, drawn: 3, lost: 1, points: 33, goalsFor: 30, goalsAgainst: 9, goalDifference: 21, group: null, tableSize: 2 })
     expect(tableRow(STANDINGS_PL, 999)).toBeNull()
@@ -101,8 +117,8 @@ describe('STAT-01 the adapter parses form, H2H and standings and caches them wit
     const [ars, liv, lee] = s.sports[0].matches
     expect(ars.stats).toMatchObject({
       provider: 'football-data.org', retrievedAt: '2026-12-05T06:00:00.000Z', competition: { code: 'PL', name: 'Premier League' },
-      home: { team: 'Arsenal FC', table: { position: 1, points: 33 }, form: { won: 3, drawn: 1, lost: 1 } },
-      away: { team: 'Chelsea FC', table: { position: 6 }, form: { games: [{ result: 'L', opponent: 'Arsenal' }, expect.anything(), expect.anything()] } },
+      home: { team: 'Arsenal FC', table: { position: 1, points: 33 }, form: { won: 3, drawn: 1, lost: 1 }, trends: { all: { games: 6 }, venue: { games: 4 }, rest: 6 } },
+      away: { team: 'Chelsea FC', table: { position: 6 }, form: { games: [{ result: 'L', opponent: 'Arsenal' }, expect.anything(), expect.anything()] }, trends: { all: { games: 3 }, venue: { games: 1 } } },
       h2h: { homeWins: 1, draws: 0, awayWins: 0, matches: [{ date: '2026-10-25', home: 'Arsenal', away: 'Chelsea', score: '1-0' }] },
     })
     expect(liv.stats.home.table).toBeNull() // CL standings 404: a knockout competition
@@ -209,6 +225,7 @@ describe('STAT-02 without a key nothing is requested and every field is unavaila
     const m = out.sports.find((sp) => sp.key === 'football').matches.find((x) => x.home === 'Arsenal')
     expect(partial(m.stats).home.table.position).toBe(1)
     const tool = await runTool('get_match_statistics', { match: 'arsenal' }, { slate: out, slip: { legs: [] }, sources: out.sources })
+    expect(partial(tool.league_table_and_form).home.goal_counts_this_season).toEqual({ all_games: { games: 6, over_2_5_goals: 3, both_teams_scored: 2, clean_sheets: 3 }, same_venue: { games: 4, over_2_5_goals: 2, both_teams_scored: 1, clean_sheets: 2 }, days_since_last_game: 6 })
     expect(partial(tool.league_table_and_form).home).toMatchObject({ team: 'Arsenal FC', table: { position: 1, of: 2, points: 33 }, last_5: { results_newest_first: ['W v Liverpool 2-1', 'D @ Man City 1-1', 'L v Man City 0-2', 'W @ Liverpool 3-0', 'W v Chelsea 1-0'] } })
     expect(tool.head_to_head).toMatchObject({ home_wins: 1, draws: 0, away_wins: 0 })
     expect(tool.statistics_source).toMatch(/football-data.org, Premier League, retrieved .*this season in this competition only/)

@@ -30,3 +30,7 @@
 .value-best .ta-r:first-child { padding-left: 0; text-align: left; }
 .value-best .ev-cell { flex-direction: column; align-items: flex-end; gap: 0; }
 .value-best .ev-cell .sr-only { align-self: flex-start; }
+
+/* Goal trends of an opened match (MatchStats.jsx). */
+.stats-trends { margin-top: 12px; }
+.stats-trends .data-table th { white-space: normal; overflow-wrap: anywhere; }

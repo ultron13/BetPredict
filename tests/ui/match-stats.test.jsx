@@ -55,6 +55,28 @@ describe('STAT-02 match statistics in the UI', () => {
     expect(block).toHaveTextContent(/Premier League matches only\. Source: football-data\.org, retrieved .*Past results do not predict this match\./)
   })
 
+  it('goal trends are counts per team, all games and at this venue (iteration 191)', () => {
+    const arsenal = { all: { games: 11, over25: 7, btts: 6, cleanSheets: 4 }, venue: { games: 6, over25: 4, btts: 3, cleanSheets: 2 }, rest: 6 }
+    const show = (/** @type {object | null | undefined} */ home, /** @type {object | null | undefined} */ away) => (
+      <MatchStats match={{ home: 'Arsenal', away: 'Chelsea', stats: partial({ ...STATS, home: { ...STATS.home, trends: home }, away: { ...STATS.away, trends: away } }) }} />)
+    const { rerender } = render(show(arsenal, { ...arsenal, all: { games: 5, over25: 1, btts: 0, cleanSheets: 2 }, venue: { games: 0, over25: 0, btts: 0, cleanSheets: 0 }, rest: 0 }))
+    const table = screen.getByRole('table', { name: 'Goals in Premier League games this season' })
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Games with', 'Arsenal FC', 'Chelsea FC'])
+    expect(within(table).getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ['Over 2.5 goals', '7 of 11home 4 of 6', '1 of 5'],
+      ['Both teams scored', '6 of 11home 3 of 6', '0 of 5'],
+      ['Conceded no goal', '4 of 11home 2 of 6', '2 of 5'],
+      ['Days since last game', '6', '0'],
+    ])
+    expect(table.textContent).not.toContain('%')
+    expect(screen.getByText(/Fewer than 6 games is a small sample/)).toBeInTheDocument()
+    rerender(show(arsenal, null)) // no game yet
+    expect(within(screen.getByRole('table', { name: /^Goals in/ })).getAllByText('Not available')).toHaveLength(4)
+    expect(screen.queryByText(/small sample/)).toBeNull()
+    rerender(show(undefined, undefined)) // a day saved before
+    expect(screen.queryByRole('table', { name: /^Goals in/ })).toBeNull()
+  })
+
   it('no meeting yet, and no results at all', () => {
     const { rerender } = render(<MatchStats match={{ home: 'A', away: 'B', stats: { ...STATS, h2h: { matches: [], homeWins: 0, draws: 0, awayWins: 0 } } }} />)
     expect(screen.getByText('No meeting yet this season in this competition.')).toBeInTheDocument()

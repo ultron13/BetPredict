@@ -178,6 +178,29 @@ export function teamForm(finished, teamId, beforeIso) {
   }
 }
 
+/** Competitions played on neutral grounds: "home" is only the side listed first. */
+const NEUTRAL = new Set(['WC', 'EC'])
+
+/**
+ * How many of a team's games before `beforeIso` went over 2.5 goals, saw both teams score, and were a
+ * clean sheet, on the 90-minute score (iteration 191): all of them, and those at `venue` (null without
+ * one). `rest`: days since the last, even one whose 90-minute score is unknown. Null without a game.
+ * @param {FdMatch[]} finished @param {number} teamId @param {'H' | 'A' | null} venue @param {string} beforeIso
+ */
+export function goalTrends(finished, teamId, venue, beforeIso) {
+  const played = finished.filter((m) => (m.homeTeam?.id === teamId || m.awayTeam?.id === teamId) && m.utcDate < beforeIso).sort(newestFirst)
+  if (!played.length) return null
+  const games = played.map((m) => resultFor(m, teamId)).filter((g) => g != null)
+  const count = (/** @type {typeof games} */ gs) => ({
+    games: gs.length,
+    over25: gs.filter((g) => g.goalsFor + g.goalsAgainst > 2.5).length,
+    btts: gs.filter((g) => g.goalsFor > 0 && g.goalsAgainst > 0).length,
+    cleanSheets: gs.filter((g) => g.goalsAgainst === 0).length,
+  })
+  const day = (/** @type {string} */ iso) => Date.parse(iso.slice(0, 10))
+  return { all: count(games), venue: venue ? count(games.filter((g) => g.venue === venue)) : null, rest: Math.round((day(beforeIso) - day(played[0].utcDate)) / 86_400_000) }
+}
+
 /**
  * This season's meetings of the two teams (either venue), newest first, from the home side's view.
  * @param {FdMatch[]} finished @param {number} homeId @param {number} awayId @param {string} [beforeIso]
@@ -300,15 +323,16 @@ export async function addMatchStats(slate, { client, dateISO, now = () => new Da
     if (!c || (!c.finished && !c.standings)) continue
     const finished = c.finished
     const standings = c.standings
-    const side = (/** @type {FdTeam} */ team) => ({
+    const side = (/** @type {FdTeam} */ team, /** @type {'H' | 'A'} */ venue) => ({
       team: team.name,
       table: standings ? tableRow(standings, team.id) : null,
       form: finished ? teamForm(finished, team.id, fd.utcDate) : null,
+      trends: finished ? goalTrends(finished, team.id, NEUTRAL.has(String(code)) ? null : venue, fd.utcDate) : null,
     })
     m.stats = {
       provider: FD_PROVIDER, retrievedAt: at,
       competition: { code, name: fd.competition?.name ?? code },
-      home: side(fd.homeTeam), away: side(fd.awayTeam),
+      home: side(fd.homeTeam, 'H'), away: side(fd.awayTeam, 'A'),
       rates: finished ? seasonRates(pastResults(finished, fd.utcDate), fd.homeTeam.id, fd.awayTeam.id) : null,
       h2h: finished ? headToHead(finished, fd.homeTeam.id, fd.awayTeam.id, fd.utcDate) : null,
     }

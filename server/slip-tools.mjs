@@ -27,7 +27,8 @@ import { kickoffText } from '../shared/dates.mjs'
  * @typedef {Record<string, { name?: string } | undefined>} Sources provider id → display details
  * @typedef {{ position?: number, tableSize?: number, played?: number, points?: number, goalsFor?: number, goalsAgainst?: number }} TableRow
  * @typedef {{ result?: string, venue?: string, opponent?: string, goalsFor?: number, goalsAgainst?: number }} FormGame
- * @typedef {{ team?: string, table?: TableRow | null, form?: { games: FormGame[], goalsFor?: number, goalsAgainst?: number } | null }} StatsSide
+ * @typedef {{ games: number, over25: number, btts: number, cleanSheets: number }} TrendCounts
+ * @typedef {{ team?: string, table?: TableRow | null, form?: { games: FormGame[], goalsFor?: number, goalsAgainst?: number } | null, trends?: { all: TrendCounts, venue: TrendCounts | null, rest: number } | null }} StatsSide
  * @typedef {{ provider?: string, competition: { name?: string }, retrievedAt?: string, home: StatsSide, away: StatsSide, h2h?: { matches?: number, homeWins?: number, draws?: number, awayWins?: number } | null }} MatchStats
  * @typedef {SlipMatch & { stats?: MatchStats | null }} ToolMatch
  * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: ToolMatch[] }>, statsMeta?: { status?: string } }} ToolSlate
@@ -333,10 +334,12 @@ function statsView(m, sport, status) {
         : 'the statistics provider does not cover this match'
     return { league_table: `unavailable: ${why}`, form: `unavailable: ${why}`, head_to_head: `unavailable: ${why}` }
   }
+  const trend = (/** @type {TrendCounts} */ c) => ({ games: c.games, over_2_5_goals: c.over25, both_teams_scored: c.btts, clean_sheets: c.cleanSheets })
   const side = (/** @type {StatsSide} */ x) => ({
     team: x.team,
     table: x.table ? { position: x.table.position, of: x.table.tableSize, played: x.table.played, points: x.table.points, goals_for: x.table.goalsFor, goals_against: x.table.goalsAgainst } : 'unavailable (no league table, e.g. a cup)',
     last_5: x.form ? { results_newest_first: x.form.games.map((g) => `${g.result} ${g.venue === 'H' ? 'v' : '@'} ${g.opponent} ${g.goalsFor}-${g.goalsAgainst}`), goals_for: x.form.goalsFor, goals_against: x.form.goalsAgainst } : 'unavailable: no results this season',
+    ...(x.trends ? { goal_counts_this_season: { all_games: trend(x.trends.all), same_venue: x.trends.venue && trend(x.trends.venue), days_since_last_game: x.trends.rest } } : {}),
   })
   return {
     statistics_source: `${s.provider}, ${s.competition.name}, retrieved ${s.retrievedAt}; form and head-to-head cover this season in this competition only`,
