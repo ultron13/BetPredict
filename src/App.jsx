@@ -12,7 +12,7 @@ import { fmtDateLong, fmtAgo } from './lib/format.js'
 import { useSlateToday } from './hooks/useSlateToday.js'
 import { useAutoRefresh } from './hooks/useAutoRefresh.js'
 import StaleSlateNotice from './components/StaleSlateNotice.jsx'
-import { isBreak, isMissingSlate } from './lib/api.js'
+import { isMissingSlate } from './lib/api.js'
 import { SlateContext } from './components/predictions.jsx'
 import { IconButton, ErrorState, LoadingSkeleton, EmptyState, ICON } from './components/ui.jsx'
 import Overview from './pages/Overview.jsx'
@@ -220,7 +220,8 @@ export default function App() {
   }, [today, refresh])
   // Using less data, only a page that shows a saved copy or nothing refreshes by itself, when the connection is back.
   const lessData = useLessData()
-  useAutoRefresh(refresh, { off: lessData && data.slate.status === 'ready' && data.slate.origin !== 'saved' })
+  const still = lessData && data.slate.status === 'ready' && data.slate.origin !== 'saved'
+  useAutoRefresh(refresh, { off: still })
   const [menuOpen, setMenuOpen] = useState(false)
   // Optional sections appear only when the server says they are backed by real data.
   // `assistant` is undefined until /api/assistant answers (the overview keeps the assistant's
@@ -278,6 +279,8 @@ export default function App() {
   const [focus, setFocus] = useState(/** @type {import('./lib/assistantFocus.js').FocusMatch | null} */ (null))
   const focusMatch = useCallback((/** @type {import('./lib/assistantFocus.js').FocusMatch} */ m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
   const authApi = useAuthState()
+  // A page that does not refresh still learns of a break started on another device (iteration 198).
+  useAutoRefresh(authApi.recheck, { off: !still })
   const slipApi = useSlipState({ user: authApi.user })
   const age = useContext(AgeContext)
   // Pages behind a role are listed only for it (features.admin, like features.assistant).
@@ -292,10 +295,6 @@ export default function App() {
   const breakUntil = authApi.user?.excludedUntil ?? authApi.breakUntil ?? null
   // Terms not accepted yet (iteration 136) hold the account's pages in the same way, after a break.
   const held = Boolean(breakUntil || authApi.user?.termsDue)
-  // Refused for a break this tab does not know of: ask who is signed in again.
-  const { recheck } = authApi
-  const slateError = data.slate.error
-  useEffect(() => { if (!breakUntil && isBreak(slateError)) recheck() }, [slateError, breakUntil, recheck])
 
   // None while held: a tab open when the break began still has its matches (iterations 146 and 190).
   const slate = held ? null : data.slate.data

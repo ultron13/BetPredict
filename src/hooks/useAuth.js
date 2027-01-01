@@ -1,6 +1,7 @@
 // Account state for the app: who is signed in, and the actions that change it.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { changePassword as changePasswordApi, deleteAccount as deleteAccountApi, fetchMe, login, logout, mfaDisable as mfaDisableApi, mfaEnable as mfaEnableApi, mfaRenewRecovery as mfaRenewRecoveryApi, mfaSetup, register } from '../lib/auth.js'
+import { BREAK_EVENT } from '../lib/api.js'
 
 /**
  * @typedef {import('../lib/auth.js').AuthUser} AuthUser
@@ -36,11 +37,21 @@ export function useAuthState() {
     fetchMe({ signal: ctrl.signal }).then((r) => {
       if (ctrl.signal.aborted) return
       // The server cannot be asked (offline, or down): saved matches must not get round a break (iteration 148).
-      setState({ status: 'ready', available: r.available, user: r.user ?? null, breakUntil: r.available ? r.breakUntil ?? null : storedBreak() })
+      // Asked again without an answer: what is known stands (iteration 198).
+      setState((s) => (s.available && !r.available ? s : { status: 'ready', available: r.available, user: r.user ?? null, breakUntil: r.available ? r.breakUntil ?? null : storedBreak() }))
     })
     return () => ctrl.abort()
   }, [asked])
   const onBreak = state.user?.excludedUntil ?? state.breakUntil
+  // Any request refused for a break this tab does not know of, or one another tab noted down.
+  const knowsNone = state.status === 'ready' && !onBreak
+  useEffect(() => {
+    if (!knowsNone) return undefined
+    const noted = (/** @type {StorageEvent} */ e) => { if (e.key === BREAK_KEY) recheck() }
+    window.addEventListener(BREAK_EVENT, recheck)
+    window.addEventListener('storage', noted)
+    return () => { window.removeEventListener(BREAK_EVENT, recheck); window.removeEventListener('storage', noted) }
+  }, [knowsNone, recheck])
   useEffect(() => {
     if (!state.available) return
     try {

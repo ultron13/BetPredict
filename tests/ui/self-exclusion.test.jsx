@@ -1,9 +1,12 @@
 // Phase 4: the self-exclusion form and the break screen (src/components/SelfExclusion.jsx).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react'
 import App from '../../src/App.jsx'
 import { TakeABreakSection, fmtUntil } from '../../src/components/SelfExclusion.jsx'
-import { AuthContext } from '../../src/hooks/useAuth.js'
+import { AuthContext, useAuthState } from '../../src/hooks/useAuth.js'
+import { AUTO_REFRESH_MS } from '../../src/hooks/useAutoRefresh.js'
+import { setDataChoice } from '../../src/hooks/useLessData.js'
+import { fetchJson } from '../../src/lib/api.js'
 import ResponsibleGambling from '../../src/pages/ResponsibleGambling.jsx'
 import { slate, match } from '../fixtures.mjs'
 import { authState } from './contexts.js'
@@ -146,6 +149,46 @@ describe('the break screen', () => {
     expect(screen.queryByText('Arsenal')).toBeNull()
     expect(within(await search('ars')).queryAllByRole('option')).toEqual([])
     expect(get.mock.calls.map(([u]) => u).filter((u) => u.startsWith('/data/'))).toEqual([])
+  })
+
+  it('reaches an open tab that uses less data, which does not refresh its matches by itself (iteration 198)', async () => {
+    let session = /** @type {object} */ ({ user: USER })
+    const get = refusing(() => session)
+    setDataChoice('less')
+    window.history.replaceState(null, '', '/predictions')
+    render(<App />)
+    await screen.findAllByText('Arsenal')
+    await screen.findByText(/^Using less data/)
+    session = { user: { ...USER, excludedUntil: UNTIL } }
+    get.mockClear()
+    const real = Date.now
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + AUTO_REFRESH_MS + 1000)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    clock.mockRestore()
+    expect(await screen.findByRole('heading', { name: 'You are taking a break' })).toBeInTheDocument()
+    expect(get.mock.calls.map(([u]) => u).filter((u) => u.startsWith('/api/slate'))).toEqual([])
+    act(() => setDataChoice('auto'))
+  })
+
+  it('any request refused for a break asks who is signed in again; no answer changes nothing (iteration 198)', async () => {
+    let session = /** @type {object} */ ({ user: USER })
+    let down = false
+    const get = refusing(() => session)
+    vi.stubGlobal('fetch', (/** @type {string} */ url) => (down ? Promise.reject(new TypeError('offline')) : get(url)))
+    const { result } = renderHook(() => useAuthState())
+    await waitFor(() => expect(result.current.user).toEqual(USER))
+    down = true
+    act(() => result.current.recheck())
+    await act(async () => { await new Promise((r) => { setTimeout(r, 20) }) })
+    expect(result.current).toMatchObject({ user: USER, available: true })
+    down = false
+    session = { user: { ...USER, excludedUntil: UNTIL } }
+    await act(async () => { await expect(fetchJson('/api/slate?mixed=only')).rejects.toThrow() })
+    await waitFor(() => expect(result.current.user?.excludedUntil).toBe(UNTIL))
+    // Known now: further refusals ask nothing.
+    get.mockClear()
+    await act(async () => { await expect(fetchJson('/api/stats')).rejects.toThrow() })
+    expect(get.mock.calls.map(([u]) => u)).toEqual(['/api/stats'])
   })
 
   it('is not shown without a running break (the API omits excludedUntil once it ends)', async () => {

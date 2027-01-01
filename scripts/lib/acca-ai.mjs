@@ -23,7 +23,7 @@ export function accaPrompt(acca, sources = {}) {
   // A mixed ticket (I-21, iteration 76) has legs over several days: each leg says its day.
   const days = [...new Set(acca.legs.map((l) => l.date).filter(Boolean))].sort()
   const legs = acca.legs.map((l, i) => `${i + 1}. ${l.date ? `${l.date}: ` : ''}${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${l.prob != null && Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${(l.backers ?? []).map(name).join(' and ')}`)
-  return `${acca.size}-selection accumulator${days.length > 1 ? ` over ${days.length} days (${days.join(', ')})` : ''}${acca.ticket ? `, number ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every selection wins: ${oneIn(acca.combinedProb)} (selections assumed independent).` : 'Estimated chance that every selection wins: not available (some selections have no estimate).'}\nLegs:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
+  return `${acca.size}-selection accumulator${days.length > 1 ? ` over ${days.length} days (${days.join(', ')})` : ''}${acca.ticket ? `, number ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every selection wins: ${oneIn(acca.combinedProb)} (selections assumed independent).` : 'Estimated chance that every selection wins: not available (some selections have no estimate).'}\nSelections:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
 }
 
 /**

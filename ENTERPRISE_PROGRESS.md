@@ -146,6 +146,7 @@ use (3.1); production's Redis keeps nothing across a restart, breaks included (3
 
 | Item | From |
 |---|---|
+| `/api/posted` reads the whole permanent list of fingerprints for each fresh answer: about 8 a day, near 1.4 MB a year (read, not measured). Look one up by its hash, and read only the last 31 days for the list, before it reaches a year | iteration 198 |
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
@@ -1560,6 +1561,19 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Iterations 185 to 197 reviewed (iteration 198, 2027-01-01).** They were never merged, so the automated review
+  of pull requests never saw them; their code was read in full here. Two mistakes found and fixed, each with a test that
+  failed before the fix:
+  - **A break did not reach an open tab that uses less data** (190 with 194). Such a tab does not refresh, and the
+    refused refresh was the only thing that told it of a break started on another device, so it went on showing matches.
+    It now asks who is signed in (a small answer) on the schedule the refresh had. Any request refused for a break does
+    the same (`BREAK_EVENT`, `src/lib/api.js`): before, only the day's own did, and the Mixed view said the accumulators
+    "could not be loaded". A break noted by another tab of the browser is picked up at once.
+  - **That question, asked while offline, signed the page out** (190): no answer now changes nothing (`useAuth.js`).
+  - Also: the prompt for the AI summaries headed its list "Legs" while asking it to say "selection" (185).
+  - Checked and right: breaks close `/api/posted` and its files; posted selections are never renamed later, so no false
+    second version; a day rebuilt by hand is recorded; settlement passes its times in the right places.
+  - New debt, in the register: the list of fingerprints is read whole.
 - [x] **Kick-offs in the reader's own calendar (iteration 197, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 7).**
   - `src/lib/calendar.js` writes an iCalendar file (RFC 5545) and `CalendarButton` saves it: on an opened match, for every
     followed match of the day on Overview, and on daily, mixed and combo accumulators.

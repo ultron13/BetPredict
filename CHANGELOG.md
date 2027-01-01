@@ -18,6 +18,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- A break started on another device or in another tab now also closes a tab that uses less data, or that has the mixed accumulators open.
 - During a break, search says so and until when, and lists no matches; a tab left open when the break started elsewhere closes at its next refresh.
 - The *Best price* table of an opened match fits its column: the value (EV) figures were cut off at the side.
 - A long team name on a *Follow* button no longer makes a small phone's page scroll sideways.

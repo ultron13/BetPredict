@@ -17,6 +17,8 @@ export class HttpError extends Error {
 
 /** @param {unknown} e */
 const isAbort = (e) => Boolean(e) && typeof e === 'object' && /** @type {{ name?: unknown }} */ (e).name === 'AbortError'
+/** Sent to the window when the API refuses a request for a break: the tab may not know of it yet (hooks/useAuth.js). */
+export const BREAK_EVENT = 'betpredict:break'
 /** Whether the API refused because this account or browser is on a break. @param {unknown} e */
 export const isBreak = (e) => e instanceof HttpError && e.code === 'self_excluded'
 /** @param {unknown} e */
@@ -46,7 +48,9 @@ async function fetchWithTime(url, { signal } = {}) {
       // The problem's code, from `type` or the legacy `error` (shared/problem.mjs, iteration 73).
       try { code = readProblem(await res.json()).code } catch { /* not the API's JSON */ }
     }
-    throw new HttpError(res.status, url, typeof code === 'string' ? code : null)
+    const error = new HttpError(res.status, url, typeof code === 'string' ? code : null)
+    if (isBreak(error)) window.dispatchEvent(new Event(BREAK_EVENT))
+    throw error
   }
   const type = res.headers.get('content-type') || ''
   // Static hosts answer unknown /api paths with index.html — that is not data.
