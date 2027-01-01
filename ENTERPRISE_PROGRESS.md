@@ -146,7 +146,7 @@ use (3.1); production's Redis keeps nothing across a restart, breaks included (3
 
 | Item | From |
 |---|---|
-| The result of one of your own calls is missed when neither the Calls page nor an opened match has asked for it within 31 days: nothing looks up results for an account by itself | iteration 210 |
+| On a self-hosted server `POST /api/cron/accounts` answers ok and does nothing: `STEPS` in `server/refresh.mjs` has no such step, only the in-process list for Vercel has (read, not run). It matters once `UNUSED_ACCOUNT_MONTHS` is set | iteration 211 |
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
@@ -1561,6 +1561,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Results for saved calls every day (iteration 211, 2027-01-01; debt of 210).** Calls nobody opened within 31 days lost their
+  results. The settle run now adds them for every account once a local day (`scripts/lib/account-calls.mjs`), on Vercel and
+  self-hosted alike, from the match lists it has just graded.
+  - At most 15 seconds a run (2,000 accounts with 100 calls each took 2.8 s on a local Redis); what is left, or failed, goes to the next hourly run, and the day counts as done only when all got theirs.
+  - Written from the list as it is at that moment, so a call made meanwhile stays. Nobody is notified; only counts are logged.
+  - It cannot fail the settle run. Tests: 46 accounts, a corrected score, time running out, a failed write, a race.
 - [x] **Your own calls in the account (iteration 210, 2027-01-01; debt of 207).** Signed in, calls are kept by `/api/calls`
   (`server/calls.mjs`); signed out, in the browser as before.
   - One record an account, `calls:{userId}`, written in one step with the account's `ver` (`updateCalls`): two changes at once both stay,

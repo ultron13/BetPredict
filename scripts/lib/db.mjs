@@ -833,6 +833,18 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       if (attempt >= 4) throw new DbError('conflict', 'too many concurrent edits; try again')
     }
   })
+  /** Every account with calls, newest account first, a few at a time. @returns {AsyncGenerator<{ userId: string, calls: Call[] }>} */
+  async function* eachCalls(size = 20) {
+    const ids = await kv.zRangeRev('users:index', 0, -1)
+    for (let i = 0; i < ids.length; i += size) {
+      const part = ids.slice(i, i + size)
+      const raws = await kv.mGet(part.map((id) => `calls:${id}`))
+      for (const [j, raw] of raws.entries()) {
+        const calls = cleanCalls(parseJson(`calls:${part[j]}`, raw))
+        if (calls.length) yield { userId: part[j], calls }
+      }
+    }
+  }
   /** @param {string} ownerId */
   const listAccumulators = (ownerId, limit = 200) => listBy(`user:${ownerId}:accas`, 'acca:', limit)
 
@@ -1135,7 +1147,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     schemaVersion, mfaFailures, noteMfaFailure, clearMfaFailures, claimMfaUse,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, deleteUnusedUsers, lastUsedAt, emailExclusion,
     createSession, getSession, revokeSession, revokeUserSessions, listSessions,
-    getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators, getCalls, updateCalls,
+    getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators, getCalls, updateCalls, eachCalls,
     createConversation, getConversation, appendMessages, listConversations, eachConversation, deleteConversation, renameConversation,
     createJob, getJob, finishJob, listJobs, lastSuccessfulJob, cacheGet, cacheSet,
     getSettings, getSetting, setSetting,

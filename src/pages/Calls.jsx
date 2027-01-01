@@ -174,7 +174,7 @@ export default function Calls({ go }) {
         </TableScroll>
         <div className="panel-pad">
         <p className="muted">
-          Calls close at kick-off. {inAccount ? 'They are kept in your account' : 'They are kept only in this browser; sign in to keep new ones in your account'}, the newest {MAX_CALLS}. Results are fetched when you open this page, so open it within {RESULT_DAYS} days of a match.
+          Calls close at kick-off. {inAccount ? 'They are kept in your account' : 'They are kept only in this browser; sign in to keep new ones in your account'}, the newest {MAX_CALLS}. {inAccount ? 'Results are added every day.' : `Results are fetched when you open this page, so open it within ${RESULT_DAYS} days of a match.`}
         </p>
           {asking ? (
             <div role="group" aria-labelledby="clear-ask">

@@ -39,7 +39,7 @@ until they are deleted.
 | `admin_audit:{id}` | string (JSON) | while indexed | `db.mjs` | an admin action: ids, before and after |
 | `admin_audit:index` | sorted set | newest 1000 | `db.mjs` | audit ids by time |
 | `usage:tools:calls`, `usage:tools:errors` | sorted sets | permanent; one member per tool name | `db.mjs` | assistant tool call and error counts |
-| `cache:{key}` | string (JSON) | key TTL | `db.mjs` (`cacheSet`) | `cache:assistant-quota` (until the OpenRouter allowance resets), `cache:stats:fd:{path}` (football-data.org answers) |
+| `cache:{key}` | string (JSON) | key TTL | `db.mjs` (`cacheSet`) | `cache:assistant-quota` (until the OpenRouter allowance resets), `cache:stats:fd:{path}` (football-data.org answers), `cache:calls-settled` (the local day every account's calls last got their results, `account-calls.mjs`) |
 | `slate:{date}` | string (Brotli-packed JSON) | key TTL, 31 days | `store.mjs` | a day's slate: matches, tips, odds, probabilities, results, tickets |
 | `slate:index` | sorted set | trimmed to 31 days | `store.mjs` | retained dates by day number; the next days' slates are stored without an entry (I-20) |
 | `slate:rev` | string (counter) | permanent | `store.mjs` | bumped on every slate write or trim; stored summaries are valid for one value |

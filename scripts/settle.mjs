@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { getClient, getSlate, listDates, saveSlate, saveLedgerDay, close as closeStore } from './lib/store.mjs'
 import { getDb } from './lib/db.mjs'
+import { settleAccountCalls } from './lib/account-calls.mjs'
 import { stepLog } from './lib/step-log.mjs'
 import { trackRecordLedger, rowsByDate } from './lib/track-record.mjs'
 import { settleSlate, spreadPostponed, settleFixtureTwins } from './lib/settlement.mjs'
@@ -104,7 +105,8 @@ const DEFAULT_STORE = { getClient, getSlate, listDates, saveSlate, saveLedgerDay
 /**
  * The job-record calls a run makes (scripts/lib/db.mjs).
  * @typedef {{ createJob(type: string, meta?: Record<string, unknown>): Promise<{ id: string }>,
- *   finishJob(id: string, outcome: { status: string, error: string | null, meta?: Record<string, unknown> }): Promise<unknown> }} SettleJobs
+ *   finishJob(id: string, outcome: { status: string, error: string | null, meta?: Record<string, unknown> }): Promise<unknown> }
+ *   & Partial<import('./lib/account-calls.mjs').CallsDb>} SettleJobs
  */
 
 /**
@@ -261,6 +263,8 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     const archived = await archiveLedger(store, slates, log)
     if (archived != null) log.log(`[settle] archived the graded predictions of ${archived} day(s)`)
 
+    await fillCalls(job?.jobs, slates, now, log)
+
     // `dataDir: null` (V-7, Vercel): no snapshot files on a read-only filesystem; the API
     // serves the same data from Redis.
     if (dataDir) {
@@ -293,6 +297,25 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     throw e
   } finally {
     await store.closeStore()
+  }
+}
+
+/**
+ * People's own calls get their results once a day (iteration 211). A failure is logged, never fatal.
+ * @param {SettleJobs | undefined} db @param {import('./lib/slate.mjs').SlSlate[]} slates @param {() => Date} now @param {SettleLog} log
+ */
+async function fillCalls(db, slates, now, log) {
+  if (!db) return
+  const { eachCalls, updateCalls, cacheGet, cacheSet } = db
+  if (!eachCalls || !updateCalls || !cacheGet || !cacheSet) return
+  try {
+    const out = await settleAccountCalls({ eachCalls, updateCalls, cacheGet, cacheSet }, slates, { now })
+    if (!out) return
+    const text = `[settle] saved calls: results added for ${out.updated} of ${out.accounts} account(s) with calls`
+    if (out.done) log.log(text, out)
+    else log.warn(`${text}; ${out.failed} failed, the rest at the next run`, out)
+  } catch (e) {
+    log.warn(`[settle] could not add results to saved calls (${e instanceof Error ? e.message : String(e)}); the next run tries again`)
   }
 }
 
