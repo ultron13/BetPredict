@@ -60,6 +60,7 @@ import { adminRouter } from './admin.mjs'
 import { REFRESH_LOCK_TTL_MS } from './auto-update.mjs'
 import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
 import { accumulatorsRouter } from './accumulators.mjs'
+import { callsRouter } from './calls.mjs'
 import { conversationsRouter, titleFrom } from './conversations.mjs'
 import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
@@ -659,6 +660,7 @@ export function createApp({
   const loadSlates = async () => new Map((await loadRetained()).slates.map((s) => [s.slateDate, s]))
   const idempotent = idempotency({ store: idempotencyStore, log })
   app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates, idempotent }))
+  app.use('/api/calls', callsRouter({ getDb, requireUser: auth.requireUser, loadSlates, log }))
   app.use('/api/push', pushRouter({ getDb, requireUser: auth.requireUser, enabled: pushNotices }))
   app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser, idempotent }))
 

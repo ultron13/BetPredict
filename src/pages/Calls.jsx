@@ -2,11 +2,13 @@
 // bookmaker market's chances for the same matches. Practice, not a game to win: no points, streaks,
 // ranking or prizes, and no way from here to a bet.
 import { useEffect, useMemo, useState } from 'react'
-import { Panel, EmptyState, Figure, TableScroll } from '../components/ui.jsx'
+import { Panel, EmptyState, ErrorState, Figure, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { Chances } from '../components/YourCall.jsx'
 import { outcomeName } from '../components/predictions.jsx'
 import { useSlates } from '../hooks/useSlip.js'
-import { useCalls, clearCalls, keepResults } from '../hooks/useCalls.js'
+import { AccountUnreached } from '../components/SyncNotice.jsx'
+import { useAuth } from '../hooks/useAuth.js'
+import { useCalls, keepResults } from '../hooks/useCalls.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { fmtDateShort, fmtInt, slateToday } from '../lib/format.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
@@ -39,26 +41,67 @@ const Beside = ({ label, row }) => (
   </tr>
 )
 
+/** The calls made here while signed out, to move into the account. @param {{ n: number, moveIn: () => Promise<void> }} props */
+function MoveIn({ n, moveIn }) {
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState('')
+  const move = async () => {
+    setBusy(true)
+    setSaid('')
+    try { await moveIn(); setSaid('Moved to your account.') } catch (e) { setSaid(`They were not moved: ${/** @type {Error} */ (e).message} They are still in this browser.`) } finally { setBusy(false) }
+  }
+  if (!n && !said) return null
+  return (
+    <div className="sync-offer" role="region" aria-label="Calls in this browser">
+      {n > 0 && (
+        <>
+          <p>This browser has {fmtInt(n)} {n === 1 ? 'call' : 'calls'} made while nobody was signed in. If {n === 1 ? 'it is' : 'they are'} yours, you can move {n === 1 ? 'it' : 'them'} to your account. Where both have a call on a match, the one in your account stays.</p>
+          <button type="button" className="btn" disabled={busy} onClick={move}>{busy ? 'Moving…' : 'Move to my account'}</button>
+        </>
+      )}
+      <p role="status">{said}</p>
+    </div>
+  )
+}
+
 /** @param {{ go?: (path: string) => void }} props */
 export default function Calls({ go }) {
-  const calls = useCalls()
+  const auth = useAuth()
+  const { calls, kept, status, error, retry, clear, waiting, moveIn } = useCalls()
+  const inAccount = kept === 'account'
   const today = slateToday()
   const [now] = useState(() => Date.now())
   const [asking, setAsking] = useState(false)
+  const [problem, setProblem] = useState('')
   const focusAfter = useFocusAfter()
-  const slates = useSlates(datesToCheck(calls, today), null)
+  const slates = useSlates(inAccount ? [] : datesToCheck(calls, today), null) // the server looks up an account's
   useEffect(() => { keepResults(/** @type {Parameters<typeof keepResults>[0]} */ (slates)) }, [slates])
   const report = useMemo(() => callReport(calls), [calls])
   const newest = useMemo(() => [...calls].sort((a, b) => b.kickoffUtc.localeCompare(a.kickoffUtc)), [calls])
   const small = report.n < SMALL_SAMPLE
   const toMatches = <a href="/predictions" onClick={go && ((e) => { e.preventDefault(); go('/predictions') })}>Predictions</a>
 
+  const where = (
+    <>
+      {auth?.unreachable && <div className="sync-notice"><AccountUnreached recheck={auth.recheck} /></div>}
+      <MoveIn n={waiting} moveIn={moveIn} />
+    </>
+  )
+  const deleteAll = async () => {
+    setAsking(false)
+    try { await clear() } catch (e) { setProblem(`They were not deleted: ${/** @type {Error} */ (e).message}`); return }
+    focusAfter(() => /** @type {HTMLElement | null} */ (document.querySelector('main h1')))
+  }
+
+  if (status === 'loading') return <div className="page"><Panel><LoadingSkeleton rows={4} label="Loading your calls" /></Panel></div>
+  if (status === 'error') return <div className="page"><Panel><ErrorState title={`Your calls could not be loaded: ${error}`} onRetry={retry} /></Panel></div>
   if (!calls.length) {
     return (
       <div className="page">
+        {where}
         <Panel>
           <EmptyState title="No calls yet">
-            Open a match on {toMatches} before it starts and give your own chance for each result. After the match, this page shows how close you were, beside the bookmaker market. Your calls stay in this browser.
+            Open a match on {toMatches} before it starts and give your own chance for each result. After the match, this page shows how close you were, beside the bookmaker market. {inAccount ? 'Your calls are kept in your account.' : 'Your calls stay in this browser, or in your account if you sign in.'}
           </EmptyState>
         </Panel>
       </div>
@@ -66,6 +109,7 @@ export default function Calls({ go }) {
   }
   return (
     <div className="page">
+      {where}
       <Panel title="How close you were" meta="Your chances against what happened. This is practice at judging chances, not a reason to bet.">
         {report.miss == null || report.even == null ? <p className="panel-pad muted">None of your calls has a result yet.</p> : (
           <>
@@ -130,17 +174,18 @@ export default function Calls({ go }) {
         </TableScroll>
         <div className="panel-pad">
         <p className="muted">
-          Calls close at kick-off. They are kept only in this browser, the newest {MAX_CALLS}. Results are fetched when you open this page, so open it within {RESULT_DAYS} days of a match.
+          Calls close at kick-off. {inAccount ? 'They are kept in your account' : 'They are kept only in this browser; sign in to keep new ones in your account'}, the newest {MAX_CALLS}. Results are fetched when you open this page, so open it within {RESULT_DAYS} days of a match.
         </p>
           {asking ? (
             <div role="group" aria-labelledby="clear-ask">
               <p id="clear-ask">Delete all {calls.length === 1 ? 'your calls (1)' : `${calls.length} of your calls`}? They cannot be brought back.</p>
               <p className="call-actions">
                 <button type="button" className="btn" autoFocus onClick={() => { setAsking(false); focusAfter(() => document.getElementById('clear-calls')) }}>Keep them</button>
-                <button type="button" className="btn btn--danger" onClick={() => { setAsking(false); clearCalls(); focusAfter(() => /** @type {HTMLElement | null} */ (document.querySelector('main h1'))) }}>Delete all</button>
+                <button type="button" className="btn btn--danger" onClick={deleteAll}>Delete all</button>
               </p>
             </div>
-          ) : <button id="clear-calls" type="button" className="btn btn--ghost" onClick={() => setAsking(true)}>Delete all calls</button>}
+          ) : <button id="clear-calls" type="button" className="btn btn--ghost" onClick={() => { setProblem(''); setAsking(true) }}>Delete all calls</button>}
+          {problem && <p role="alert" className="form-error">{problem}</p>}
         </div>
       </Panel>
     </div>

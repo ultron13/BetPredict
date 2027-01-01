@@ -96,7 +96,7 @@ describe('enforcement', () => {
     const { app, as } = await signedIn()
     expect((await as(request(app).get('/api/slate'))).status).toBe(200)
     await as(request(app).post('/api/auth/self-exclusion')).send({ period: '24h', confirm: true })
-    for (const path of ['/api/slate', '/api/stats', '/api/backtest', '/api/source-record?source=sa', '/api/posted', '/api/posted-file', '/api/dates', '/api/accumulators', '/api/conversations', '/api/assistant']) {
+    for (const path of ['/api/slate', '/api/stats', '/api/backtest', '/api/source-record?source=sa', '/api/posted', '/api/posted-file', '/api/dates', '/api/accumulators', '/api/calls', '/api/conversations', '/api/assistant']) {
       const res = await as(request(app).get(path))
       expect(res.status, path).toBe(403)
       expect(res.body, path).toMatchObject({ type: problemType('self_excluded'), status: 403, until: expect.any(String) })

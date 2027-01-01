@@ -16,7 +16,7 @@ import { brier } from './metrics.mjs'
  *   probs?: { home?: number, draw?: number, away?: number } | null, result?: { score?: string, status?: string } | null }} CallMatch
  */
 
-/** The newest are kept. A call takes about 300 characters of the browser's 5 million. */
+/** The newest are kept, in a browser or an account. A call takes about 300 characters. */
 export const MAX_CALLS = 500
 /** Days a match list, and so a result, can still be looked up (RETAIN_DAYS in scripts/lib/store.mjs; a test checks). */
 export const RESULT_DAYS = 31
@@ -86,6 +86,9 @@ export function wholeChances(probs, keys) {
 /** @param {CallOutcome[]} keys @param {number[]} values */
 export const toChances = (keys, values) => /** @type {CallChances} */ (Object.fromEntries(keys.map((k, i) => [k, values[i]])))
 
+const isTime = (/** @type {unknown} */ v) => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v))
+/** @param {CallChances} p @returns {CallChances} */
+const only = (p) => toChances(callKeys(p), callKeys(p).map((k) => p[k] ?? 0))
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 /** @param {unknown} x @returns {x is CallChances} */
 function isChances(x) {
@@ -94,15 +97,17 @@ function isChances(x) {
   const v = callKeys(p).map((k) => p[k])
   return v.every((n) => Number.isInteger(n) && Number(n) >= 0) && v.reduce((/** @type {number} */ s, n) => s + Number(n), 0) === 100
 }
-/** Stored calls, checked: what is not a call is left out. @param {unknown} raw @returns {Call[]} */
+/** The longest text a match's id, sport or team may have. */
+const MAX_TEXT = 200
+/** Stored or sent calls, checked: what is not a call, or not part of one, is left out. @param {unknown} raw @returns {Call[]} */
 export function cleanCalls(raw) {
   if (!Array.isArray(raw)) return []
-  return raw.filter((c) => c && ['sport', 'matchId', 'home', 'away'].every((k) => typeof c[k] === 'string' && c[k])
-    && ISO_DAY.test(c.date) && !Number.isNaN(Date.parse(c.at)) && !Number.isNaN(Date.parse(c.kickoffUtc)) && isChances(c.p))
-    .map((/** @type {Call} */ { market, model, outcome, score, ...c }) => ({
-      ...c,
-      ...(isChances(market) ? { market } : {}), ...(isChances(model) ? { model } : {}),
-      ...(outcome && ['home', 'draw', 'away', 'none'].includes(outcome) ? { outcome, ...(typeof score === 'string' ? { score } : {}) } : {}),
+  return raw.filter((c) => c && ['sport', 'matchId', 'home', 'away'].every((k) => typeof c[k] === 'string' && c[k] && c[k].length <= MAX_TEXT)
+    && ISO_DAY.test(c.date) && isTime(c.at) && isTime(c.kickoffUtc) && isChances(c.p))
+    .map((/** @type {Call} */ { date, sport, matchId, home, away, kickoffUtc, at, p, market, model, outcome, score }) => ({
+      date, sport, matchId, home, away, kickoffUtc, at, p: only(p),
+      ...(isChances(market) ? { market: only(market) } : {}), ...(isChances(model) ? { model: only(model) } : {}),
+      ...(outcome && ['home', 'draw', 'away', 'none'].includes(outcome) ? { outcome, ...(typeof score === 'string' && score.length <= 20 ? { score } : {}) } : {}),
     })).slice(-MAX_CALLS)
 }
 
@@ -113,6 +118,17 @@ export function cleanCalls(raw) {
 export function withCall(list, call, now = Date.now()) {
   if (!(Date.parse(call.kickoffUtc) > now)) return list
   return [...list.filter((c) => !sameGame(c, call)), call].slice(-MAX_CALLS)
+}
+
+/**
+ * The list with `more` beside it, oldest first. A game in both keeps the call in `list`.
+ * @param {Call[]} list @param {Call[]} more
+ */
+export function mergeCalls(list, more) {
+  /** @type {Call[]} */
+  const added = []
+  for (const c of more) if (![...list, ...added].some((x) => sameGame(x, c))) added.push(c)
+  return added.length ? [...list, ...added].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(-MAX_CALLS) : list
 }
 
 /** The days to look up: matches played with no result yet, or only just settled. @param {Call[]} calls @param {string} today */

@@ -24,6 +24,7 @@ until they are deleted.
 | `user:{id}:sessions` | sorted set | until deleted; expired entries dropped on each new session | `db.mjs` | session hashes by expiry |
 | `acca:{id}` | string (JSON) | until deleted | `db.mjs` | saved accumulator with `rev` and `audit` |
 | `user:{id}:accas` | sorted set | until deleted; at most 200 | `db.mjs` | accumulator ids by last update |
+| `calls:{userId}` | string (JSON) | until deleted; the newest 500 | `db.mjs` (`updateCalls`) | the reader's own calls with their results (iteration 210), one list an account; written in one step with the account's `ver` |
 | `conv:{id}` | string (JSON) | until deleted; last 100 messages | `db.mjs` | assistant conversation and its slip |
 | `user:{id}:convs` | sorted set | until deleted | `db.mjs` | conversation ids by last update |
 | `user:{id}:mfafail` | sorted set | trimmed to the last hour on read; deleted with the account | `db.mjs` | wrong second-factor codes, for the per-account limit (iteration 80) |

@@ -123,7 +123,7 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
         </div>
         <p className="auth-lede">
           {signup
-            ? 'An account keeps your saved accumulators and assistant conversations on the server. Browsing and the builder work without one.'
+            ? 'An account keeps your saved accumulators, your own calls and your assistant conversations on the server. Browsing and the builder work without one.'
             : 'Sign in to keep your accumulators and conversations across devices.'}
         </p>
         <form ref={formRef} onSubmit={submit} noValidate>
@@ -287,7 +287,7 @@ export function AccountSettingsDialog({ onClose }) {
         <form ref={delForm} onSubmit={deleteAccount} noValidate aria-labelledby={`${id}-del`} className="auth-danger">
           <h3 id={`${id}-del`} className="auth-section">Delete account</h3>
           <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
-          <p className="muted">This removes your account, your saved and tracked accumulators, and your assistant conversations from BetPredict. It cannot be undone.</p>
+          <p className="muted">This removes your account, your saved and tracked accumulators, your own calls, and your assistant conversations from BetPredict. It cannot be undone.</p>
           <PasswordField label="Password to confirm" autoComplete="current-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} {...(delError ? { 'aria-invalid': true } : {})} />
           <label className="auth-check">
             <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
@@ -389,7 +389,7 @@ function DownloadDataSection() {
     <form ref={form} onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`} className="auth-section">Download my data</h3>
       <input type="text" name="username" autoComplete="username" value={auth?.user?.email ?? ''} readOnly hidden />
-      <p className="muted">A file with what BetPredict stores about you: your account, sign-ins, saved and tracked accumulators, and assistant conversations. It leaves out your password and sign-in codes. Keep it private.</p>
+      <p className="muted">A file with what BetPredict stores about you: your account, sign-ins, saved and tracked accumulators, your own calls, and assistant conversations. It leaves out your password and sign-in codes. Keep it private.</p>
       <PasswordField label="Password to download" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...(error ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})} />
       {error && <p id={`${id}-error`} role="alert" className="auth-error">{error}</p>}
       {done && <p role="status" className="auth-ok">Your data has been downloaded.</p>}

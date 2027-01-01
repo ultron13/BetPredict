@@ -11,7 +11,8 @@ import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slateToday } from '../../src/lib/format.js'
 import { addDays } from '../../shared/dates.mjs'
 import { slate, match, tip, partial } from '../fixtures.mjs'
-import { slateCtx } from './contexts.js'
+import { AuthContext } from '../../src/hooks/useAuth.js'
+import { slateCtx, authState } from './contexts.js'
 
 const soon = () => new Date(Date.now() + 3_600_000).toISOString()
 const view = (over = {}, sport = 'football') => enrichSlate(normalizeSlate(slate(slateToday(), [{ key: sport, matches: [match({ kickoffUtc: soon(), probsSource: 'market', tips: [tip('sm', 'Match Result', 'Draw')], ...over })] }])))[0]
@@ -146,5 +147,88 @@ describe('the page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete all' }))
     expect(stored()).toEqual([])
     expect(screen.getByText('No calls yet')).toBeInTheDocument()
+  })
+})
+
+describe('signed in (iteration 210)', () => {
+  const day = slateToday()
+  const given = (over = {}) => ({ date: day, sport: 'football', matchId: 'arsenal-vs-chelsea', home: 'Arsenal', away: 'Chelsea', kickoffUtc: soon(), at: new Date().toISOString(), p: { home: 60, draw: 20, away: 20 }, ...over })
+  let n = 0
+  /** A server that keeps one list; `fail` makes the next answers fail. @param {ReturnType<typeof given>[]} calls */
+  const server = (calls) => {
+    const api = { calls, fail: false, asked: /** @type {string[]} */ ([]), id: `u${++n}` }
+    vi.stubGlobal('fetch', vi.fn(async (path, { method = 'GET', body = '' } = {}) => {
+      api.asked.push(`${method} ${path}`)
+      if (api.fail) return new Response('{}', { status: 503 })
+      const sent = body ? JSON.parse(body) : {}
+      if (path === '/api/calls/import') api.calls = [...api.calls, ...sent.calls]
+      else if (method === 'POST') api.calls = [sent.call]
+      else if (method === 'DELETE') api.calls = []
+      return new Response(JSON.stringify({ calls: api.calls }))
+    }))
+    return api
+  }
+  /** @param {string | null} id @param {import('react').ReactNode} what @param {object} [over] */
+  const as = (id, what, over = {}) => <AuthContext.Provider value={authState({ status: 'ready', user: id ? { id } : null, ...over })}>{what}</AuthContext.Provider>
+
+  it('a call goes to the account and not to the browser; one that is not taken keeps the form, and says so', async () => {
+    const api = server([])
+    render(as(api.id, box()))
+    await userEvent.click(await screen.findByRole('button', { name: 'Give your own chances' }))
+    api.fail = true
+    await userEvent.keyboard('60{Tab}25{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your account was not changed')
+    expect(screen.getByLabelText('Arsenal')).toHaveValue('60')
+    api.fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Save call' }))
+    expect(await screen.findByText('Arsenal 60% · Draw 25% · Chelsea 15%')).toBeInTheDocument()
+    expect(stored()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByRole('button', { name: 'Give your own chances' })).toBeInTheDocument()
+    expect(api.asked.at(-1)).toBe(`DELETE /api/calls/${day}/football/arsenal-vs-chelsea`)
+  })
+  it('does not offer a new call while it is not known whether there is one', async () => {
+    const api = server([given()])
+    api.fail = true
+    render(as(api.id, box()))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your calls could not be loaded')
+    expect(screen.queryByRole('button', { name: 'Give your own chances' })).toBeNull()
+    api.fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Arsenal 60% · Draw 20% · Chelsea 20%')).toBeInTheDocument()
+  })
+  it('never shows one account’s calls to the next, or after signing out', async () => {
+    const api = server([given()])
+    const { rerender } = render(as(api.id, <Calls />))
+    expect(await screen.findByRole('table', { name: 'Your calls' })).toBeInTheDocument()
+    rerender(as(null, <Calls />))
+    expect(screen.getByText('No calls yet')).toBeInTheDocument()
+    api.calls = []
+    rerender(as('somebody-else', <Calls />))
+    expect(screen.queryByRole('table', { name: 'Your calls' })).toBeNull()
+    expect(await screen.findByText(/Your calls are kept in your account/)).toBeInTheDocument()
+  })
+  it('moves this browser’s calls only when asked, and keeps them here if that fails', async () => {
+    const api = server([])
+    otherTab([given()])
+    render(as(api.id, <Calls />))
+    const move = await screen.findByRole('button', { name: 'Move to my account' })
+    expect(screen.queryByRole('table', { name: 'Your calls' })).toBeNull()
+    api.fail = true
+    await userEvent.click(move)
+    expect(await screen.findByText(/They were not moved/)).toBeInTheDocument()
+    expect(stored()).toHaveLength(1)
+    api.fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Move to my account' }))
+    expect(await screen.findByText('Moved to your account.')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Your calls' })).toBeInTheDocument()
+    expect(stored()).toEqual([])
+  })
+  it('says so when accounts cannot be reached, and keeps calls in the browser meanwhile', () => {
+    otherTab([given()])
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
+    render(as(null, <Calls />, { available: false, unreachable: true }))
+    expect(screen.getByText(/Accounts could not be reached/)).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Your calls' })).toBeInTheDocument()
   })
 })

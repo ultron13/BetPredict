@@ -29,6 +29,9 @@ describe('POST /api/auth/export', () => {
     const bob = await join('bob@example.com')
     await db.saveAccumulator(ann.id, { name: 'Ann slip', legs: [], stake: 10 })
     await db.saveAccumulator(bob.id, { name: 'Bob slip', legs: [] })
+    const chances = { date: '2026-12-05', sport: 'football', matchId: 'm', home: 'Leeds', away: 'Hull', kickoffUtc: '2026-12-05T15:00:00.000Z', at: '2026-12-05T09:00:00.000Z', p: { home: 50, draw: 30, away: 20 } }
+    await db.updateCalls(ann.id, () => [chances])
+    await db.updateCalls(bob.id, () => [{ ...chances, home: 'Bob FC' }])
     // More than one read's worth, and more than the 50 the app lists.
     for (let i = 0; i < 55; i++) await db.createConversation(ann.id, { title: `talk ${i}` })
     const [c] = await db.listConversations(ann.id)
@@ -47,6 +50,7 @@ describe('POST /api/auth/export', () => {
     expect(Math.abs(Date.parse(res.body.account.lastUsedAt) - Date.parse(res.body.sessions[0].createdAt))).toBeLessThan(5000)
     expect(res.body.sessions).toEqual([{ createdAt: expect.any(String), expiresAt: expect.any(String) }])
     expect(res.body.accumulators.map((a) => a.name)).toEqual(['Ann slip'])
+    expect(res.body.calls).toEqual([chances])
     expect(res.body.conversations).toHaveLength(55)
     expect(new Set(res.body.conversations.map((x) => x.id)).size).toBe(55)
     expect(res.body.conversations.find((x) => x.id === c.id).messages[0]).toMatchObject({ role: 'user', content: 'who plays today?' })

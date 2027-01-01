@@ -853,8 +853,8 @@ test('while the database is down, a signed-in person is told so, and their bets 
   await expect(page.getByText('Kept in my account').first()).toBeVisible()
 })
 
-test('your own chances for a match are kept, and the page shows them (iteration 207)', async ({ page }) => {
-  await adult(page)
+/** Open the first match, still to be played, and give it 50 and 30%. @param {import('@playwright/test').Page} page */
+async function giveCall(page) {
   await page.route('**/api/slate*', async (route) => {
     const res = await route.fetch()
     const body = await res.json()
@@ -868,6 +868,11 @@ test('your own chances for a match are kept, and the page shows them (iteration 
   await page.keyboard.press('Tab')
   await page.keyboard.type('30')
   await page.keyboard.press('Enter')
+}
+
+test('your own chances for a match are kept, and the page shows them (iteration 207)', async ({ page }) => {
+  await adult(page)
+  await giveCall(page)
   const call = page.getByRole('region', { name: 'Your call' })
   await expect(call).toContainText('50% · Draw 30% · ')
   expect(await axeViolations(page)).toEqual([])
@@ -877,4 +882,36 @@ test('your own chances for a match are kept, and the page shows them (iteration 
   await page.reload()
   await expect(page.getByRole('table', { name: 'Your calls' })).toContainText('50% · Draw 30% · ')
   expect(await axeViolations(page)).toEqual([])
+})
+
+test('calls made while signed out move to the account when asked, and come back in another browser (iteration 210)', async ({ page, browser }) => {
+  await adult(page)
+  await giveCall(page)
+  const call = page.getByRole('region', { name: 'Your call' })
+  await expect(call).toContainText('50% · Draw 30% · ')
+  const account = newAccount()
+  await page.goto('/')
+  await register(page, account)
+  await page.goto('/calls')
+  await expect(page.getByText('No calls yet')).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await axeViolations(page)).toEqual([])
+  await page.getByRole('button', { name: 'Move to my account' }).click()
+  const table = page.getByRole('table', { name: 'Your calls' })
+  await expect(table).toContainText('50% · Draw 30% · ')
+  await expect(page.getByText('Moved to your account.')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  const other = await browser.newContext()
+  const there = await other.newPage()
+  await adult(there)
+  await there.goto('/')
+  await signIn(there, account)
+  await there.goto('/calls')
+  await expect(there.getByRole('table', { name: 'Your calls' })).toContainText('50% · Draw 30% · ')
+  await there.getByRole('button', { name: 'Delete all calls' }).click()
+  await there.getByRole('button', { name: 'Delete all', exact: true }).click()
+  await expect(there.getByText('No calls yet')).toBeVisible()
+  await other.close()
+  await page.reload()
+  await expect(page.getByText('No calls yet')).toBeVisible()
 })

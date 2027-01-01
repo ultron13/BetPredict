@@ -5,7 +5,7 @@ import { Pencil } from 'lucide-react'
 import { ICON, SectionHeading } from './ui.jsx'
 import { useSlateContext, outcomeName } from './predictions.jsx'
 import { AppLink } from './AppLink.jsx'
-import { useCalls, saveCall, removeCall } from '../hooks/useCalls.js'
+import { useCalls } from '../hooks/useCalls.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { callKeys, callOutcomes, parseChances, sameGame, toChances, turned, wholeChances } from '../../shared/calls.mjs'
 import './calls.css'
@@ -14,13 +14,16 @@ import './calls.css'
 /** @param {{ p: import('../../shared/calls.mjs').CallChances, home: string, away: string }} props */
 export const Chances = ({ p, home, away }) => <span className="num">{callKeys(p).map((k) => `${outcomeName(k, home, away)} ${p[k]}%`).join(' · ')}</span>
 
+const notDone = (/** @type {unknown} */ e) => `Your account was not changed: ${e instanceof Error ? e.message : 'something went wrong.'} Try again.`
+
 /**
  * @param {{ match: import('../lib/matches.js').ViewMatch, started: boolean, model: import('./predictions.jsx').Probs | null }} props
  * `model`: the model's own chances, where it has any
  */
 export function YourCall({ match: m, started, model }) {
   const { slateDate } = useSlateContext()
-  const calls = useCalls()
+  const { calls, status, error: loadError, retry, save, remove } = useCalls()
+  const [busy, setBusy] = useState(false)
   const [texts, setTexts] = useState(/** @type {string[] | null} */ (null)) // the form, when open
   const [error, setError] = useState('')
   const [said, setSaid] = useState('')
@@ -44,20 +47,42 @@ export function YourCall({ match: m, started, model }) {
     focusAfter(byId(keys[0]))
   }
   const close = (/** @type {string} */ message) => { setTexts(null); setSaid(message); focusAfter(byId('open')) }
-  const submit = (/** @type {import('react').FormEvent} */ e) => {
+  const submit = async (/** @type {import('react').FormEvent} */ e) => {
     e.preventDefault()
+    if (busy) return
     const r = parseChances(texts ?? [])
     if ('error' in r) { setError(r.error); return }
     const market = m.probsSource === 'market' ? wholeChances(m.probs, keys) : null
     const own = model && wholeChances(model, keys)
-    const kept = saveCall({
-      ...listed, at: new Date().toISOString(),
-      p: toChances(keys, r.values), ...(market ? { market } : {}), ...(own ? { model: own } : {}),
-    })
+    setBusy(true)
+    /** @type {Awaited<ReturnType<typeof save>>} */
+    let kept
+    try {
+      kept = await save({
+        ...listed, at: new Date().toISOString(),
+        p: toChances(keys, r.values), ...(market ? { market } : {}), ...(own ? { model: own } : {}),
+      })
+    } catch (e2) { setError(notDone(e2)); return } finally { setBusy(false) }
     if (kept === 'closed') setError('This match has started, so calls are closed.')
     else close(kept === 'kept' ? 'Call saved.' : 'Your browser did not let us store this call, so it is lost when you close or reload the page.')
   }
 
+  const drop = async () => {
+    if (busy || !call) return
+    setBusy(true)
+    try { await remove(call); close('Call removed.') } catch (e) { setSaid(notDone(e)) } finally { setBusy(false) }
+  }
+
+  // Not known yet whether there is one: a new call would take its place unseen.
+  if (status !== 'ready') {
+    return (
+      <section className="your-call" aria-labelledby={`${id}-title`}>
+        <SectionHeading className="signal-title"><Pencil {...ICON} size={14} /> <span id={`${id}-title`}>Your call</span></SectionHeading>
+        {status === 'loading' ? <p className="muted">Loading your calls…</p>
+          : <p role="alert">Your calls could not be loaded: {loadError} <button type="button" className="btn btn--ghost" onClick={retry}>Try again</button></p>}
+      </section>
+    )
+  }
   return (
     <section className="your-call" aria-labelledby={`${id}-title`}>
       <SectionHeading className="signal-title"><Pencil {...ICON} size={14} /> <span id={`${id}-title`}>Your call</span></SectionHeading>
@@ -74,7 +99,7 @@ export function YourCall({ match: m, started, model }) {
               /> %
             </span>
           ))}
-          <button type="submit" className="btn">Save call</button>
+          <button type="submit" className="btn">{busy ? 'Saving…' : 'Save call'}</button>
           <button type="button" className="btn btn--ghost" onClick={() => close('')}>Cancel</button>
           <p id={`${id}-help`} className="muted">How likely is each result{m.sportKey === 'football' ? ' after 90 minutes' : ''}? They add up to 100%. Leave one empty and we fill it in.</p>
           {error && <p id={`${id}-error`} className="form-error" role="alert">{error}</p>}
@@ -82,7 +107,7 @@ export function YourCall({ match: m, started, model }) {
       ) : open ? (
         <p className="call-actions">
           <button id={`${id}-open`} type="button" className="btn btn--ghost" onClick={start}>{call ? 'Change' : 'Give your own chances'}</button>
-          {call && <button type="button" className="btn btn--ghost" onClick={() => { removeCall(call); close('Call removed.') }}>Remove</button>}
+          {call && <button type="button" className="btn btn--ghost" onClick={drop}>Remove</button>}
         </p>
       ) : <p className="muted">Calls close at kick-off.</p>}
       <p className={said ? 'muted' : 'sr-only'} role="status">{said}</p>

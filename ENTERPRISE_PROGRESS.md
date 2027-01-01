@@ -146,7 +146,7 @@ use (3.1); production's Redis keeps nothing across a restart, breaks included (3
 
 | Item | From |
 |---|---|
-| Your own calls stay in one browser: clearing it loses them, another device does not show them, and a result is missed when the page is not opened within 31 days. Keeping them in the account needs a per-user record (`deleteUser`, "Download my data", the privacy notice) | iteration 207 |
+| The result of one of your own calls is missed when neither the Calls page nor an opened match has asked for it within 31 days: nothing looks up results for an account by itself | iteration 210 |
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
@@ -1561,6 +1561,14 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Your own calls in the account (iteration 210, 2027-01-01; debt of 207).** Signed in, calls are kept by `/api/calls`
+  (`server/calls.mjs`); signed out, in the browser as before.
+  - One record an account, `calls:{userId}`, written in one step with the account's `ver` (`updateCalls`): two changes at once both stay,
+    and one landing beside a deletion leaves nothing behind (20 races on a real Redis, two processes). Not `user:{id}:calls`, which
+    `redis:keep-breaks` would read as an account. In `deleteUser`, "Download my data" and the privacy notice; closed during a break.
+  - The server times a call, refuses one after kick-off, keeps only known fields, and adds results from the kept days on each read.
+  - Calls made while signed out are moved only when asked, and leave the browser once the account has them: someone else may use it next.
+  - On screen: no new call is offered until the account's are known, and a failed save keeps the form and says so.
 - [x] **The list of fingerprints reads only what it needs (iteration 209, 2027-01-01; debt of 198).** `/api/posted`, a look-up, a file
   download and every recording run read the whole permanent list. Measured on a local Redis with three years of entries (8,760):
   4.0 MB and 22 ms each time, before any network.

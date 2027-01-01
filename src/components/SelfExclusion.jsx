@@ -104,7 +104,7 @@ export function BreakScreen({ until, go, onSignOut }) {
       <CirclePause {...ICON} size={32} aria-hidden="true" />
       <h2 id="break-title" ref={heading} tabIndex={-1}>You are taking a break</h2>
       <p>You chose a break from BetPredict until <strong>{fmtUntil(until)}</strong>. Predictions, statistics, accumulators and the assistant are closed {onSignOut ? 'to this account and on this browser' : 'on this browser'} until then, signed in or not.</p>
-      <p>Your saved accumulators and conversations are kept. The break cannot be ended early.</p>
+      <p>Your saved accumulators, calls and conversations are kept. The break cannot be ended early.</p>
       <p>
         If gambling is causing you harm, free and confidential help is available: <RgLink go={go}>Responsible gambling and support</RgLink>.
       </p>

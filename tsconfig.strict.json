@@ -24,6 +24,7 @@
     "server/slo.mjs",
     "server/metrics.mjs",
     "server/conversations.mjs",
+    "server/calls.mjs",
     "server/auth.mjs",
     "server/accumulators.mjs",
     "server/account-export.mjs", "server/admin.mjs",

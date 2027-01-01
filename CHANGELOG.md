@@ -7,7 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
-- Your own calls: give your own chance for each result of a match before kick-off, then see how close you were beside the bookmaker market. Practice only, kept in your browser.
+- Your own calls: give your own chance for each result of a match before kick-off, then see how close you were beside the bookmaker market. Practice only. Signed in, they are kept in your account and follow you to other devices; signed out, in your browser.
 - "Add to calendar" on an opened match, on the matches you follow and on an accumulator saves the kick-offs as a file for your own calendar: teams and times only.
 - The bet tracker points out open bets that share a match, with what is staked on them: they are not separate chances.
 - You can check that we never edit our accumulators after posting them: *How we grade* lists a fingerprint of each posted set, with its file to download and a check for a file you kept.

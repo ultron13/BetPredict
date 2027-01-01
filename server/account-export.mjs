@@ -25,12 +25,13 @@ const own = ({ ownerId: _owner, ver: _ver, ...rest }) => rest
  * @param {Db} db @param {DbUser} user @param {Record<string, unknown> | null} account the account as its owner sees it
  */
 export async function accountExport(db, user, account) {
-  const [sessions, accumulators, actions, lastUsedAt, devices] = await Promise.all([
+  const [sessions, accumulators, actions, lastUsedAt, devices, calls] = await Promise.all([
     db.listSessions(user.id),
     db.listAccumulators(user.id),
     /** @type {Promise<AdminAction[]>} */ (db.listAdminActions(AUDIT_KEEP)),
     db.lastUsedAt(user.id),
     db.listPushDevices(user.id),
+    db.getCalls(user.id),
   ])
   const head = {
     exportedAt: new Date().toISOString(),
@@ -38,6 +39,7 @@ export async function accountExport(db, user, account) {
     account: { ...account, updatedAt: user.updatedAt, lastUsedAt, twoStepSince: user.mfa?.enabledAt ?? null, termsAccepted: user.terms ?? [], break: user.excludedUntil ? { setAt: user.excludedAt ?? null, until: user.excludedUntil } : null },
     sessions: sessions.map(({ createdAt, expiresAt }) => ({ createdAt, expiresAt })),
     accumulators: accumulators.map(own),
+    calls,
     noticeDevices: devices.map(({ matches, tickets, ticketsSeen, matchesSeen, follow, timeZone, createdAt, updatedAt }) => ({ matches, tickets, ticketsSeen, matchesSeen, follow, timeZone, createdAt, updatedAt })),
     // Who the administrator was is that person's data, unless it was this account.
     adminActions: actions.filter((a) => a.by === user.id || a.target === user.id)

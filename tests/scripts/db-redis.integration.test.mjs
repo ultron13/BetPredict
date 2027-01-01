@@ -135,6 +135,19 @@ describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', 
     expect(await A.listUsers()).toHaveLength(2)
   })
 
+  it('two processes: calls saved at once all stay, and none outlives its account (iteration 210)', async () => {
+    const at = '2026-12-05T09:00:00.000Z'
+    const call = (/** @type {number} */ i) => ({ date: '2026-12-05', sport: 'football', matchId: `m${i}`, home: `Xteam${i}`, away: `Yteam${i}`, kickoffUtc: '2026-12-05T15:00:00.000Z', at, p: { home: 50, draw: 30, away: 20 } })
+    for (let i = 0; i < 20; i++) {
+      const u = await A.createUser({ email: `c${i}@example.com`, passwordHash: 'h' })
+      await Promise.all([A.updateCalls(u.id, (l) => [...l, call(1)]), B.updateCalls(u.id, (l) => [...l, call(2)]), B.updateUser(u.id, { disabled: false })])
+      expect((await A.getCalls(u.id)).map((c) => c.matchId).sort()).toEqual(['m1', 'm2'])
+      await Promise.all([A.deleteUser(u.id), B.updateCalls(u.id, (l) => [...l, call(3)])])
+    }
+    expect(await clients[0].keys('calls*')).toEqual([])
+    expect(await clients[0].keys('user*')).toEqual([])
+  })
+
   it('two processes: accounts racing for one address, and a deletion racing a change, leave nothing held', async () => {
     for (let i = 0; i < 20; i++) {
       const [x, y] = await Promise.all([A.createUser({ email: `x${i}@example.com`, passwordHash: 'h' }), A.createUser({ email: `y${i}@example.com`, passwordHash: 'h' })])

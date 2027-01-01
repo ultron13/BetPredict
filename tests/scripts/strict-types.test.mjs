@@ -30,7 +30,7 @@ const FLOOR = [
   'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/selections.mjs', 'shared/wilson.mjs', 'shared/calls.mjs', 'shared/compare.mjs',
   'shared/mixed.mjs', 'scripts/demo.mjs', 'scripts/lib/demo-data.mjs',
   'server/problem.mjs', 'server/security-headers.mjs', 'server/mfa.mjs', 'server/rate-store.mjs',
-  'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs',
+  'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs', 'server/calls.mjs',
   'scripts/lib/store.mjs', 'scripts/lib/db.mjs', 'server/auth.mjs',
   'server/accumulators.mjs', 'server/admin.mjs', 'server/slip-tools.mjs',
   'scripts/lib/openrouter.mjs', 'scripts/lib/stats.mjs', 'server/assistant.mjs',

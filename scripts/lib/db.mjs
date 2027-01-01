@@ -13,6 +13,7 @@
 //   user:{id}:sessions        zset expiresAt → session hash
 //   acca:{id}                 JSON saved accumulator { id, ownerId, name, legs, stake, currency, placedAt, cashOut, results, audit, rev, createdAt, updatedAt }
 //   user:{id}:accas           zset updatedAt → accumulator id
+//   calls:{id}                JSON, the reader's own calls
 //   conv:{id}                 JSON conversation { id, ownerId, messages[], slip, createdAt, updatedAt }
 //   user:{id}:convs           zset updatedAt → conversation id
 //   user:{id}:mfafail         zset failedAt → attempt id: wrong second-factor codes (iteration 80)
@@ -35,6 +36,7 @@ import { normalizeMoney } from '../../shared/money.mjs'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { sanitizeSlip, cleanResults, isValidCashOut } from '../../shared/slip.mjs'
 import { activeExclusion } from '../../shared/self-exclusion.mjs'
+import { cleanCalls } from '../../shared/calls.mjs'
 import { makeLimit } from '../../shared/spend-limit.mjs'
 
 /**
@@ -78,6 +80,7 @@ import { makeLimit } from '../../shared/spend-limit.mjs'
  * @typedef {{ 'assistant.enabled': boolean, 'assistant.model': string, 'assistant.ratePerMin': number | null, 'assistant.maxToolRounds': number | null, 'sources.disabled': string[], 'accumulators.minLegProb': number }} Settings the values getSettings() returns, each validated against SETTINGS
  */
 
+/** @typedef {import('../../shared/calls.mjs').Call} Call */
 /** @param {unknown} v @returns {v is Record<string, unknown>} */
 const isRec = (v) => v != null && typeof v === 'object'
 
@@ -601,7 +604,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
         ...(await kv.zRangeRev(`user:${id}:accas`, 0, -1)).map((a) => `acca:${a}`),
         ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
         ...pushIds.map((d) => `push:device:${d}`), `user:${id}:push`,
-        `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:${id}:mfafail`, `user:email:${user.email}`, `user:${id}`,
+        `calls:${id}`, `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:${id}:mfafail`, `user:email:${user.email}`, `user:${id}`,
       ]
       const out = await kv.commitIfVer(`user:${id}`, user.ver ?? 0, [
         ...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ...pushIds.map((d) => /** @type {BatchOp} */ (['zRem', 'push:index', d])),
@@ -804,6 +807,31 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     if (!(await getAccumulator(ownerId, id))) return false
     await batch([['del', `acca:${id}`], ['zRem', `user:${ownerId}:accas`, id]])
     return true
+  })
+  /** The reader's own calls (iteration 210, shared/calls.mjs), oldest first. @param {string} userId @returns {Promise<Call[]>} */
+  const getCalls = async (userId) => cleanCalls(await readJson(`calls:${userId}`))
+  /**
+   * Change an account's calls; null when there is no such account. Written in one step with the account's write
+   * counter: two changes at once both stay, and one landing after a deletion leaves nothing behind.
+   * @param {string} userId @param {(calls: Call[]) => Call[] | Promise<Call[]>} change gives the same list back to write nothing
+   * @returns {Promise<Call[] | null>}
+   */
+  const updateCalls = (userId, change) => withLock(`user:${userId}`, async () => {
+    for (let attempt = 0; ; attempt++) {
+      const user = await getUser(userId) // before the calls: a change after this is a newer `ver`
+      if (!user) return null
+      const calls = await getCalls(userId)
+      const next = await change(calls)
+      if (next === calls) return calls
+      const ver = user.ver ?? 0
+      const out = await kv.commitIfVer(`user:${userId}`, ver, [
+        setJson(`user:${userId}`, { ...user, ver: ver + 1 }),
+        next.length ? setJson(`calls:${userId}`, next) : ['del', `calls:${userId}`],
+      ])
+      if (out === 'ok') return next
+      if (out === 'missing') return null
+      if (attempt >= 4) throw new DbError('conflict', 'too many concurrent edits; try again')
+    }
   })
   /** @param {string} ownerId */
   const listAccumulators = (ownerId, limit = 200) => listBy(`user:${ownerId}:accas`, 'acca:', limit)
@@ -1107,7 +1135,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     schemaVersion, mfaFailures, noteMfaFailure, clearMfaFailures, claimMfaUse,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, deleteUnusedUsers, lastUsedAt, emailExclusion,
     createSession, getSession, revokeSession, revokeUserSessions, listSessions,
-    getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
+    getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators, getCalls, updateCalls,
     createConversation, getConversation, appendMessages, listConversations, eachConversation, deleteConversation, renameConversation,
     createJob, getJob, finishJob, listJobs, lastSuccessfulJob, cacheGet, cacheSet,
     getSettings, getSetting, setSetting,
