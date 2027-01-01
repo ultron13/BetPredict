@@ -18,6 +18,21 @@
 /** Rates from fewer graded picks than this are flagged as a small sample everywhere. */
 export const SMALL_SAMPLE = 20
 
+/**
+ * The longest run without a win, and the run now, over results in order (iteration 193). A quarter line's
+ * half win ends a run and its half loss adds to it, as the hit rate counts them; anything else is skipped.
+ * @param {string[]} results
+ */
+export function losingRuns(results) {
+  let longest = 0
+  let current = 0
+  for (const r of results) {
+    if (r === 'won' || r === 'half-won') current = 0
+    else if (r === 'lost' || r === 'half-lost') longest = Math.max(longest, ++current)
+  }
+  return { longest, current }
+}
+
 // ---------------------------------------------------------------------------
 // Validation
 

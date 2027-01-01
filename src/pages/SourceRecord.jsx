@@ -28,7 +28,7 @@ export const recordName = (id) => RECORD_SOURCES.find((s) => s.id === id)?.name 
  * @typedef {import('../components/backtest.jsx').BacktestReport} BacktestReport
  * @typedef {{ date: string, sport: string, id: string, home: string | null, away: string | null, kickoffUtc: string | null, market: string | null,
  *   pick: string, odds: number | null, grade: string, score: string | null, firstSeenAt: string | null }} RecentPick
- * @typedef {BacktestReport & { source: string, recent: RecentPick[],
+ * @typedef {BacktestReport & { source: string, recent: RecentPick[], runs?: { longest: number, current: number },
  *   chances?: ReturnType<typeof import('../../scripts/lib/track-record.mjs').sourceReport>['chances'] }} SourceReport what /api/source-record returns
  * @typedef {{ source: string | null, data?: SourceReport, error?: unknown }} Loaded
  * @typedef {(path: string, extra?: Record<string, string | null>) => void} Go
@@ -130,13 +130,19 @@ function Report({ data, name, go }) {
   return (
     <>
       <Panel title="Overall" meta={historyText(data)}>
-        <RecordFigures o={o} />
+        <RecordFigures o={o} runs={data.runs} />
         {o.small && <p className="note"><strong>Too early to judge.</strong> {name} has {fmtInt(o.n)} graded {o.n === 1 ? 'pick' : 'picks'}. With fewer than {SMALL_SAMPLE}, luck decides most of the hit rate.</p>}
         {o.staked > 0 ? <ProfitLine daily={data.daily} /> : <p className="note">None of its picks came with a price we could check, so there is no profit or yield to show, only how often it was right.</p>}
         <p className="note">
           A high hit rate does not mean a source makes money: short-priced favourites win often and pay little. The ranges are 95%
           intervals, so the true figure could be anywhere inside them. Past results do not predict future ones.
         </p>
+        {data.runs && o.n > 0 && (
+          <p className="note">
+            The losing run counts wrong picks in a row, by kick-off time, leaving void ones out. Picks that start together are put in a
+            fixed order that ignores their results. Long runs happen to good sources too, and one never means a win is due.
+          </p>
+        )}
       </Panel>
       {/* Absent from an answer cached before iteration 147. */}
       {data.chances && <Panel id="chances" title="Do its percentages come true?"><StatedChances chances={data.chances} name={name} /></Panel>}

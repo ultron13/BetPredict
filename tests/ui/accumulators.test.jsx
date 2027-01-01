@@ -155,6 +155,20 @@ describe('Accumulators page', () => {
     expect(within(record).getAllByText('Not settled yet')).toHaveLength(5)
   })
 
+  it('the track record shows losing runs of sizes with a result (iteration 193)', () => {
+    const settled = { built: 9, tickets: 9, days: 9, won: 1, lost: 8, void: 0, pending: 0, settled: 9, accuracy: 11.1, legs: { won: 9, lost: 9, void: 0, settled: 18, accuracy: 50 } }
+    const show = (/** @type {object} */ row) => {
+      renderPage(testSlate(), { stats: { accumulators: partial({ 6: row }) } })
+      const cells = within(screen.getByRole('region', { name: 'Track record' })).getByText('6 selections').closest('tr').cells
+      const text = cells[6].textContent
+      const note = screen.queryByText(/one never means a win is due/)
+      cleanup()
+      return [text, Boolean(note)]
+    }
+    expect(show({ ...settled, runs: { longest: 7, current: 3 } })).toEqual(['7now 3', true])
+    expect(show(settled)).toEqual(['—', false]) // a record made before
+  })
+
   it('says when no accumulator has been graded yet', () => {
     renderPage(testSlate(), { stats: {} })
     expect(screen.getByText(/No accumulators have been graded/)).toBeInTheDocument()

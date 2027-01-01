@@ -1,6 +1,6 @@
 // The source record page (iteration 131): one source's graded picks, losses included.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { cleanup, render, screen, within, fireEvent } from '@testing-library/react'
 import SourceRecord, { RECORD_SOURCES } from '../../src/pages/SourceRecord.jsx'
 import { trackRecordLedger, sourceReport, recentPicks } from '../../scripts/lib/track-record.mjs'
 import { SOURCES } from '../../shared/sources.mjs'
@@ -28,6 +28,27 @@ afterEach(() => { vi.unstubAllGlobals() })
 describe('SourceRecord', () => {
   it('lists every source the API knows', () => {
     expect(RECORD_SOURCES.map((s) => s.id).sort()).toEqual([...SOURCES.flatMap((s) => s.tipSources), 'model'].sort())
+  })
+
+  it('shows the longest losing run and the one now (iteration 193)', async () => {
+    const body = report([settled(0, 'lost'), settled(1, 'lost'), settled(2, 'won'), settled(3, 'lost')]) // one an hour
+    serve(body)
+    show()
+    await screen.findByRole('table', { name: 'Latest graded picks' })
+    expect(figure('Longest losing run')).toHaveTextContent('Longest losing run2Wrong in a row now: 1')
+    expect(screen.getByText(/one never means a win is due/)).toBeInTheDocument()
+  })
+
+  it('leaves the losing run out of an answer cached before, and says when the latest pick was right', async () => {
+    const { runs, ...old } = report([settled(1, 'lost'), settled(2, 'won')])
+    serve(old)
+    show()
+    await screen.findByRole('table', { name: 'Latest graded picks' })
+    expect(screen.queryByText('Longest losing run')).toBeNull()
+    cleanup()
+    serve({ ...old, runs })
+    show()
+    await screen.findByText('Its latest settled pick was right')
   })
 
   it('shows the hit rate, the wrong picks and when each was first seen, and opens the match', async () => {

@@ -314,12 +314,13 @@ function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'selections', missi
   const sizes = all.filter((s) => rows?.[s])
   if (!sizes.length) return <p className="muted panel-pad">{missing ?? 'No accumulators have been graded in the 31-day window yet.'}</p>
   return (
+    <>
     <TableScroll className="table-wrap">
       <table className="data-table">
         <thead>
           <tr>
             <th scope="col">Size</th><th scope="col">Accumulator hit rate</th><th scope="col" className="ta-r">Accumulators</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th>
-            <th scope="col" className="ta-r">Pending</th><th scope="col">Selection hit rate</th>
+            <th scope="col" className="ta-r">Pending</th><th scope="col" className="ta-r">Longest losing run</th><th scope="col">Selection hit rate</th>
           </tr>
         </thead>
         <tbody>
@@ -331,6 +332,7 @@ function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'selections', missi
                 <td className="nowrap">{s} {unit}</td>
                 <td>{r.settled ? <AccuracyText row={r} /> : <span className="muted">Not settled yet</span>}</td>
                 <td className="ta-r num">{r.built}</td><td className="ta-r num">{r.won}</td><td className="ta-r num">{r.lost}</td><td className="ta-r num">{r.pending}</td>
+                <td className="ta-r num">{r.runs && r.settled ? <>{r.runs.longest}<span className="value-range">now {r.runs.current}</span></> : <span className="muted">—</span>}</td>
                 <td>{r.legs.settled ? <>{ratePct(r.legs)} <span className="muted">n = {fmtInt(r.legs.settled)}{r.legs.settled < SMALL_SAMPLE ? ' · small n' : ''}</span></> : <span className="muted">—</span>}</td>
               </tr>
             )
@@ -338,6 +340,13 @@ function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'selections', missi
         </tbody>
       </table>
     </TableScroll>
+    {sizes.some((s) => rows?.[s]?.runs && rows[s]?.settled) && (
+      <p className="muted stats-note panel-pad">
+        A losing run counts lost accumulators in a row, in the order posted; those of one day often share selections and lose together.
+        Long runs are normal, more so for bigger accumulators, and one never means a win is due.
+      </p>
+    )}
+    </>
   )
 }
 

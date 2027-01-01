@@ -14,7 +14,7 @@
 import { RETAIN_DAYS } from './store.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
 import { pickHeadline, normalizeMatch, marketGroup } from '../../shared/predictions.mjs'
-import { wilson, SMALL_SAMPLE, logLoss, rps, brier, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
+import { losingRuns, wilson, SMALL_SAMPLE, logLoss, rps, brier, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
 import { FORECASTERS, outcomeIndex, isPreKickoff } from '../../shared/forecasts.mjs'
 import { buildConsensus, probsSourceOf, CONSENSUS_KEYS } from '../../shared/predictions.mjs'
 import { sourceDependence } from '../../shared/aggregate.mjs'
@@ -136,7 +136,7 @@ export const mixedTickets = (slate) => (slate.mixed?.batches || []).flatMap((b) 
  * @param {{ tickets?: (s: StatsSlate) => Ticket[] }} [opts]
  */
 export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tickets = (s) => s.accumulators || [] } = {}) {
-  /** @typedef {Tally & { built: number, tickets: number, days: number, pending: number, legs: Tally, _dates: Set<string>, _legs: Set<string> }} SizeRow */
+  /** @typedef {Tally & { built: number, tickets: number, days: number, pending: number, legs: Tally, _dates: Set<string>, _legs: Set<string>, _results: Array<{ date: string, status: string }> }} SizeRow */
   /** @type {Record<string, SizeRow>} */
   const out = {}
   const seen = new Set()
@@ -145,8 +145,9 @@ export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tick
     seen.add(slate.slateDate)
     for (const a of tickets(slate)) {
       if (a.status !== 'built') continue
-      const row = (out[a.size] ??= { built: 0, tickets: 0, days: 0, ...blank(), pending: 0, legs: blank(), _dates: new Set(), _legs: new Set() })
+      const row = (out[a.size] ??= { built: 0, tickets: 0, days: 0, ...blank(), pending: 0, legs: blank(), _dates: new Set(), _legs: new Set(), _results: [] })
       const g = gradeAccumulator(a, slate)
+      row._results.push({ date: slate.slateDate, status: g.status })
       row.built++
       row.tickets++
       row._dates.add(slate.slateDate)
@@ -168,7 +169,9 @@ export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tick
       })
     }
   }
-  return Object.fromEntries(Object.entries(out).map(([k, { _dates, _legs, ...v }]) => [k, { ...withAcc(v), legs: withAcc(v.legs) }]))
+  // Losing runs (iteration 193): by day, then in the order the day lists them.
+  const runs = (/** @type {SizeRow['_results']} */ rs) => losingRuns([...rs].sort((a, b) => a.date.localeCompare(b.date)).map((r) => r.status))
+  return Object.fromEntries(Object.entries(out).map(([k, { _dates, _legs, _results, ...v }]) => [k, { ...withAcc(v), legs: withAcc(v.legs), runs: runs(_results) }]))
 }
 
 /**

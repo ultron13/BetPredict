@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
+- Each source's record and each accumulator size show the longest losing run and how many have lost in a row now.
 - The Bet tracker compares the wins your prices implied with your actual wins, shows the range luck alone would give, and what your settled bets have cost in all.
 - An opened match shows each team's goal trends this season: games over 2.5 goals, both teams scoring and no goal conceded, in all and at home or away, and the days since its last game.
 - An opened match shows the market's chance and fair price when we first saw it and at the last price before kick-off, each with its time.

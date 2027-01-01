@@ -21,7 +21,7 @@
 // Past results only: a positive backtest yield does not predict future returns.
 import { marketGroup, TIP_GRADES } from '../../shared/predictions.mjs'
 import { dedupeSlates, fixtureIdentities, occurrenceKey } from '../../shared/identity.mjs'
-import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
+import { losingRuns, wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 import { tCritical95 } from '../../shared/value.mjs'
 import { isValidOdds } from '../../shared/slip.mjs'
 import { SOURCES } from '../../shared/sources.mjs'
@@ -35,11 +35,11 @@ import { closingValue } from '../../shared/closing.mjs'
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, matches?: TrMatch[] }> }} TrSlate
  * @typedef {import('../../shared/predictions.mjs').TipGrade} Grade
  * @typedef {{ date: string, sport: string, league: string, source: string, market: string, grade: Grade,
- *   odds: number | null, fixture: string, clv?: number | null, chance?: number }} LedgerRow `fixture`: the fixture's identity
+ *   odds: number | null, fixture: string, clv?: number | null, chance?: number, kickoff?: string }} LedgerRow `fixture`: the fixture's identity
  *   across slates (shared/identity.mjs), so an archived day and the retained window never count a
  *   match twice; `clv`: closing-line value of a priced result pick (shared/closing.mjs), null
  *   without one (absent on rows archived before iteration 51); `chance`: the chance (0–1) the source itself gave
- *   the pick, on the rows that have one (from iteration 147)
+ *   the pick, on the rows that have one (from iteration 147); `kickoff`: the match's, when known (from iteration 193)
  * @typedef {{ sport?: string, league?: string, market?: string, source?: string, from?: string, to?: string }} BacktestFilters
  * @typedef {{ won: number, lost: number, void: number, priced: number, staked: number, profit: number,
  *   sum: number, sumSq: number, clvN: number, clvSum: number, clvBeat: number }} Acc
@@ -133,6 +133,7 @@ export function trackRecordLedger(allSlates) {
     fixture,
     clv: closingValue(t, m),
     ...(isChance(t.statedChance) ? { chance: t.statedChance } : {}),
+    ...(m.kickoffUtc ? { kickoff: m.kickoffUtc } : {}),
   }))
 }
 
@@ -149,6 +150,7 @@ export function isLedgerRow(r) {
     && TIP_GRADES.has(/** @type {Grade} */ (o.grade))
     && (o.odds === null || isValidOdds(o.odds))
     && (o.chance === undefined || isChance(o.chance))
+    && (o.kickoff === undefined || typeof o.kickoff === 'string')
     && (o.clv == null || (typeof o.clv === 'number' && Number.isFinite(o.clv)))
 }
 
@@ -351,9 +353,20 @@ export function chanceReport(rows) {
   return { overall: all.n ? check(all) : null, bands: [...bands].sort((a, b) => a[0] - b[0]).map(([from, a]) => ({ from, ...check(a) })) }
 }
 
-/** One source's record: the backtest over its own picks, and its stated chances checked. @param {LedgerRow[]} rows @param {string} source */
+/**
+ * A source's losing runs: its picks by day and kick-off. Picks of one match, or of matches that start
+ * together, have no order of their own, so the fixture and market settle it: never the result.
+ * @param {LedgerRow[]} rows one source's
+ */
+export function runsReport(rows) {
+  const key = (/** @type {LedgerRow} */ r) => `${r.date}|${r.kickoff ?? ''}|${r.fixture}|${r.market}`
+  const keyed = rows.map((r) => ({ k: key(r), grade: r.grade })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0))
+  return losingRuns(keyed.map((r) => r.grade))
+}
+
+/** One source's record: the backtest over its own picks, its losing runs, and its stated chances checked. @param {LedgerRow[]} rows @param {string} source */
 export function sourceReport(rows, source) {
   const own = rows.filter((r) => r.source === source)
   const statesChance = SOURCES.some((s) => /** @type {{ statesChance?: boolean }} */ (s).statesChance && s.tipSources.some((id) => id === source))
-  return { ...backtestReport(own), chances: { statesChance, ...chanceReport(own) } }
+  return { ...backtestReport(own), runs: runsReport(own), chances: { statesChance, ...chanceReport(own) } }
 }

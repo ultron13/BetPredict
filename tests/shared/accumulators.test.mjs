@@ -204,6 +204,17 @@ describe('grading', () => {
     expect(gradeLeg({ sport: 'football', matchId: 'x', market: 'Z', pick: 'B' }, byId)).toBe('pending')
     expect(gradeLeg({ sport: 'football', matchId: 'nope' }, byId)).toBe('pending')
   })
+  it('gives each size its losing runs by day, whatever order the days come in (iteration 193)', () => {
+    const day = (/** @type {string} */ date, /** @type {string} */ grade) => {
+      const { s, ms, acca } = built()
+      ms.forEach((m) => settle(m, [grade, grade]))
+      s.slateDate = date
+      s.accumulators = [{ ...acca, legs: acca.legs.map((l) => ({ ...l, date })) }]
+      return s
+    }
+    const days = [day('2026-12-05', 'lost'), day('2026-12-01', 'lost'), day('2026-12-03', 'won'), day('2026-12-02', 'lost')]
+    expect(accumulatorStats(days)[6]).toMatchObject({ won: 1, lost: 3, runs: { longest: 2, current: 1 } })
+  })
   it('aggregates a per-size record across slates, counting each date once', () => {
     const { s, ms, acca } = built()
     ms.forEach((m) => settle(m, ['won', 'won']))

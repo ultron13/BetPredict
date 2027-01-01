@@ -187,8 +187,8 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k, money = true }
   )
 }
 
-/** Hit rate, yield, profit, closing line and counts of one record. @param {{ o: BacktestReport['overall'] }} props */
-export function RecordFigures({ o }) {
+/** Hit rate, yield, profit, closing line and counts of one record. @param {{ o: BacktestReport['overall'], runs?: { longest: number, current: number } | null }} props `runs`: one source's losing runs */
+export function RecordFigures({ o, runs }) {
   return (
     <dl className="figures">
       <Figure label="Hit rate" value={o.hitRate == null ? '—' : ratePct({ settled: o.n, accuracy: o.hitRate * 100 })} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${hitRange(o)}` : ''}`} tone={rateTone({ settled: o.n })} />
@@ -196,6 +196,7 @@ export function RecordFigures({ o }) {
       <Figure label="Profit" value={o.staked ? unitsText(o.profit) : '—'} note="One unit per priced pick" />
       <Figure label="Closing line" value={yieldText(o.clv)} note={o.clvN ? clvNote(o) : 'No closing prices yet'} tone={o.clvN && !o.small ? ((o.clv ?? 0) > 0 ? 'won' : (o.clv ?? 0) < 0 ? 'lost' : undefined) : undefined} />
       <Figure label="Won · lost · void" value={`${fmtInt(o.won)} · ${fmtInt(o.lost)} · ${fmtInt(o.void)}`} />
+      {runs && o.n > 0 && <Figure label="Longest losing run" value={fmtInt(runs.longest)} note={runs.current ? `Wrong in a row now: ${fmtInt(runs.current)}` : 'Its latest settled pick was right'} />}
     </dl>
   )
 }

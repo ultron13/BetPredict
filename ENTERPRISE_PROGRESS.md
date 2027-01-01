@@ -1560,6 +1560,14 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Losing runs on the record pages (iteration 193, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 3).**
+  - *Source record* and the accumulator track records (daily, mixed, combos; per size) show the longest losing run and the
+    one now, with a note that long runs are normal and never mean a win is due.
+  - `losingRuns` in `shared/metrics.mjs`: half wins end a run and half losses add to it, as in the hit rate; voids and open
+    ones are skipped. Order never depends on results: picks by day, kick-off, match, market (`runsReport`); accumulators by
+    day, then as the day lists them. Graded picks now keep their match's kick-off; archived rows from before sort by day.
+  - Statistics and answers stored before show no run rather than a zero.
+  - Tests: `track-record.test.mjs`, `accumulators.test.mjs`, `source-record.test.jsx`, `accumulators.test.jsx`.
 - [x] **Expected and actual in the Bet tracker (iteration 192, 2026-12-31; PRODUCT_FEATURES of 2026-12-28, 2).**
   - New section above *Highs and lows*: the wins the prices implied, the actual wins, the range luck alone gives (95 in 100,
     `kOfN`), and the total cost (staked less returned; not with several currencies). It follows the reporting period. The

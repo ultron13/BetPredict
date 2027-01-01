@@ -1,7 +1,8 @@
 // Phase 3: the backtesting ledger and report (scripts/lib/track-record.mjs).
 import { describe, it, expect } from 'vitest'
-import { trackRecordLedger, backtestReport, parseBacktestQuery, summarise, UNKNOWN_LEAGUE, isLedgerRow, withArchive, rowsByDate, recentPicks, chanceReport, sourceReport } from '../../scripts/lib/track-record.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { trackRecordLedger, backtestReport, parseBacktestQuery, summarise, UNKNOWN_LEAGUE, isLedgerRow, withArchive, rowsByDate, recentPicks, chanceReport, sourceReport, runsReport } from '../../scripts/lib/track-record.mjs'
+import { losingRuns } from '../../shared/metrics.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
 
 const football = (matches) => ({ key: 'football', name: 'Football', icon: '⚽', count: matches.length, matches })
 const graded = (id, home, away, tips, grades, extra = {}) => match({ id, home, away, tips, result: { status: grades[0], score: '1-0', tip: tips[0], tipResults: grades }, ...extra })
@@ -44,6 +45,32 @@ describe('trackRecordLedger', () => {
     const n = trackRecordLedger(twice).filter((r) => r.odds === 1.5).length
     expect(n).toBeLessThanOrEqual(2)
     expect(trackRecordLedger([null, ...slates])).toHaveLength(7)
+  })
+})
+
+describe('losing runs (iteration 193)', () => {
+  const row = (/** @type {string} */ date, /** @type {string} */ grade, extra = {}) => partial({ date, grade, source: 'sa', market: 'Match Result', fixture: `f${date}`, ...extra })
+  it('counts wrong picks in a row: half losses too, voids skipped, a half win ends it', () => {
+    expect(losingRuns(['lost', 'void', 'half-lost', 'lost', 'half-won', 'lost', 'pending'])).toEqual({ longest: 3, current: 1 })
+    expect(losingRuns(['lost', 'won'])).toEqual({ longest: 1, current: 0 })
+    expect(losingRuns([])).toEqual({ longest: 0, current: 0 })
+  })
+  it('goes by day and kick-off, whatever order the rows come in', () => {
+    const at = (/** @type {string} */ h, /** @type {string} */ grade) => row('2026-12-02', grade, { kickoff: `2026-12-02T${h}:00:00Z` })
+    const rows = [at('20', 'lost'), at('12', 'lost'), at('15', 'won'), row('2026-12-01', 'lost'), row('2026-12-03', 'lost')]
+    expect(runsReport(rows)).toEqual({ longest: 2, current: 2 }) // 1st: lost; 2nd: lost, won, lost; 3rd: lost
+    expect(runsReport([...rows].reverse())).toEqual({ longest: 2, current: 2 })
+  })
+  it('orders picks that start together by match and market, never by result', () => {
+    const same = (/** @type {string[]} */ grades) => grades.map((g, i) => row('2026-12-01', g, { fixture: `f${i}`, kickoff: '2026-12-01T15:00:00Z' }))
+    expect(runsReport(same(['lost', 'won', 'lost']).reverse())).toEqual({ longest: 1, current: 1 })
+    expect(runsReport(same(['won', 'lost', 'lost']).reverse())).toEqual({ longest: 2, current: 2 })
+  })
+  it('the record keeps the kick-off, accepts archived rows without one, and reports one source', () => {
+    const rows = trackRecordLedger([slate('2026-12-01', [football([graded('k', 'Leeds', 'Hull', [tip('sa', 'Match Result', 'Leeds to win'), tip('sk', 'Match Result', 'Hull to win')], ['lost', 'won'], { kickoffUtc: '2026-12-01T15:00:00Z' })])])])
+    expect(rows[0].kickoff).toBe('2026-12-01T15:00:00Z')
+    expect([isLedgerRow(rows[0]), isLedgerRow({ ...rows[0], kickoff: undefined }), isLedgerRow({ ...rows[0], kickoff: 5 })]).toEqual([true, true, false])
+    expect([sourceReport(rows, 'sa').runs, sourceReport(rows, 'sk').runs]).toEqual([{ longest: 1, current: 1 }, { longest: 0, current: 0 }])
   })
 })
 
