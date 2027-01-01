@@ -155,6 +155,19 @@ export function csrfGuard(req, res, next) {
   next()
 }
 
+/** How long a request waits to learn who is signed in. A first connection may take this long (store.mjs). */
+const ACCOUNT_TIMEOUT_MS = 6000
+/**
+ * `p`, or an error that reads as the database being away (app.mjs `storeUnavailable`): a Redis that holds its
+ * connections but answers nothing left every signed-in request waiting for good (iteration 204).
+ * @template T @param {Promise<T>} p @param {number} ms @returns {Promise<T>}
+ */
+function inTime(p, ms) {
+  /** @type {ReturnType<typeof setTimeout>} */
+  let t
+  return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('redis: no answer in time')), ms) })]).finally(() => clearTimeout(t))
+}
+
 /**
  * Auth wiring for an app. `getDb` resolves the database lazily (so routes that never
  * touch accounts never connect). Returns { attachUser, requireUser, requireAdmin, router }.
@@ -164,10 +177,10 @@ export function csrfGuard(req, res, next) {
  *   registerLimitPerWindow?: number, registerWindowMs?: number, log?: import('../shared/logger.mjs').LogFn,
  *   sharedStore?: (name: string) => Partial<import('express-rate-limit').Options>, mfaKey?: Buffer | null,
  *   adminRequireMfa?: boolean, onAuthFailure?: (reason: string) => void, mfaFailLimit?: number, mfaFailWindowMs?: number,
- *   termsVersion?: string | null,
+ *   termsVersion?: string | null, accountTimeoutMs?: number,
  * }} deps `termsVersion`: the terms every account must accept; null (not published yet) asks nobody
  */
-export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = () => {}, sharedStore = () => ({}), mfaKey = null, adminRequireMfa = false, onAuthFailure = () => {}, mfaFailLimit = 10, mfaFailWindowMs = 60 * 60_000, termsVersion = null }) {
+export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = () => {}, sharedStore = () => ({}), mfaKey = null, adminRequireMfa = false, onAuthFailure = () => {}, mfaFailLimit = 10, mfaFailWindowMs = 60 * 60_000, termsVersion = null, accountTimeoutMs = ACCOUNT_TIMEOUT_MS }) {
   /** @param {number | null} maxAgeMs @returns {import('express').CookieOptions} */
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   /** @param {Res} res @param {{ token: string, expiresAt: string }} s */
@@ -193,12 +206,12 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     const token = readCookie(req.headers.cookie, SESSION_COOKIE)
     if (!token) return next()
     try {
-      const db = await getDb()
-      const s = await db.getSession(token)
-      if (s) {
-        const u = await db.getUser(s.userId)
-        req.user = u && !u.disabled ? u : null // a disabled account is treated as signed out
-      }
+      req.user = await inTime((async () => {
+        const db = await getDb()
+        const s = await db.getSession(token)
+        const u = s && await db.getUser(s.userId)
+        return u && !u.disabled ? u : null // a disabled account is treated as signed out
+      })(), accountTimeoutMs)
       req.sessionToken = req.user ? token : null
       // An account on a break marks the browser it uses, for the time after it signs out.
       rememberBreak(req, res, activeExclusion(req.user))

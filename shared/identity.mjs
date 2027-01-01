@@ -30,8 +30,8 @@ function joinInitials(words) {
 
 // Words that carry no identity on their own: dropped from keys, and never enough to
 // match a team by themselves ("United" must not match every United).
-const DROP = new Set(['fc', 'afc', 'cf', 'sc', 'fk', 'kf', 'nk', 'as', 'sk', 'ac', 'the', 'club', 'football', 'calcio', 'cd', 'ud', 'sv', 'vfb', 'vfl', 'bk', 'if'])
-const GENERIC = new Set(['united', 'city', 'town', 'rovers', 'athletic', 'county', 'wanderers', 'albion', 'real', 'sporting', 'olympic', 'olympique', 'dynamo', 'dinamo', 'inter', 'saint', 'st', 'borough', 'hotspur', 'rangers', 'celtic', 'women', 'u21', 'u23', 'u19', 'u20', 'u18', 'ii', 'b', 'reserves'])
+export const DROP = new Set(['fc', 'afc', 'cf', 'sc', 'fk', 'kf', 'nk', 'as', 'sk', 'ac', 'the', 'club', 'football', 'calcio', 'cd', 'ud', 'sv', 'vfb', 'vfl', 'bk', 'if'])
+export const GENERIC = new Set(['united', 'city', 'town', 'rovers', 'athletic', 'county', 'wanderers', 'albion', 'real', 'sporting', 'olympic', 'olympique', 'dynamo', 'dinamo', 'inter', 'saint', 'st', 'borough', 'hotspur', 'rangers', 'celtic', 'women', 'u21', 'u23', 'u19', 'u20', 'u18', 'ii', 'b', 'reserves'])
 // Squad qualifiers: a reserve, youth or women's side is a different team.
 const SQUAD = /\b(u\d{2}|ii|b|reserves?|women|w)\b/
 const SQUAD_WORD = /^(u\d{2}|ii|b|reserves?|women|w)$/

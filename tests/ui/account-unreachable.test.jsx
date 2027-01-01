@@ -48,7 +48,7 @@ describe('what the pages say', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({}, 503)))
     const auth = away()
     render(<App auth={auth}><Tracker slate={null} go={vi.fn()} /></App>)
-    expect(screen.getByText(/Your account could not be reached\. Anything saved in it is not shown here/)).toBeInTheDocument()
+    expect(screen.getByText(/Accounts could not be reached\. If you have one, what is saved in it is not shown here/)).toBeInTheDocument()
     expect(screen.getByText('No tracked bets to show')).toBeInTheDocument()
     expect(screen.getByText('No saved accumulators to show')).toBeInTheDocument()
     for (const wrong of [/Sign in to keep/i, /sign in to keep them/, /No tracked bets yet/, /No saved accumulators yet/, /monthly limit/i]) expect(screen.queryByText(wrong)).toBeNull()
@@ -59,16 +59,16 @@ describe('what the pages say', () => {
   it('the same for a signed-in tab whose list did not load', () => {
     const slip = partial({ saved: [], sync: { status: 'error', error: 'down', offer: 0, unsent: 0 }, retrySync: vi.fn() })
     render(<AuthContext.Provider value={authState({ status: 'ready', user: USER })}><SlipContext.Provider value={slip}><YourBetsPanel slate={null} go={vi.fn()} /></SlipContext.Provider></AuthContext.Provider>)
-    expect(screen.getByText('Your account could not be reached')).toBeInTheDocument()
+    expect(screen.getByText(/Bets kept in an account are not shown until it can be reached/)).toBeInTheDocument()
     expect(screen.queryByText('No tracked bets')).toBeNull()
   })
 
   it('the top bar offers to try again, and a break says why it cannot start', async () => {
     const auth = away()
     render(<App auth={auth}><AccountMenu /><ResponsibleGambling /></App>)
-    await userEvent.click(screen.getByRole('button', { name: 'Reconnect: your account could not be reached' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reconnect: accounts not reached' }))
     expect(auth.recheck).toHaveBeenCalledTimes(1)
-    expect(screen.getByText(/It cannot be started just now/)).toBeInTheDocument()
+    expect(screen.getByText(/it cannot be started just now/)).toBeInTheDocument()
   })
 
   it('signed out, as before', () => {

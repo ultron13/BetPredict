@@ -26,13 +26,13 @@ export function SyncProblem({ slipApi: { sync, retrySync } }) {
 
 /**
  * The server could not say who is signed in (iteration 201): the list here is this browser's, and the account's
- * must not look lost, as it did under "Sign in to keep them".
+ * must not look lost (nor must someone without one be told they have one), as it did under "Sign in to keep them".
  * @param {{ recheck: () => void }} props
  */
 export function AccountUnreached({ recheck }) {
   return (
     <>
-      <p role="status" className="sync-error">Your account could not be reached. Anything saved in it is not shown here until it can be; only what is kept in this browser is.</p>
+      <p role="status" className="sync-error">Accounts could not be reached. If you have one, what is saved in it is not shown here until it can be; only what is kept in this browser is.</p>
       <button type="button" className="btn" onClick={recheck}><RefreshCw {...ICON} size={14} /> Try again</button>
     </>
   )

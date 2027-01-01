@@ -4,7 +4,8 @@ import { ClientClosedError, ClientOfflineError, ConnectionTimeoutError, Disconne
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createApp, parseDateParam, withTimeout, parseTrustProxy } from '../../server/app.mjs'
+import { createApp, parseDateParam, withTimeout, parseTrustProxy, storeUnavailable } from '../../server/app.mjs'
+import { createAuth } from '../../server/auth.mjs'
 import { slate, match, partial } from '../fixtures.mjs'
 import { problemType } from '../../shared/problem.mjs'
 
@@ -435,6 +436,7 @@ describe('V-17 an unreachable store answers 503, not 500', () => {
     ['a client that lost its connection', new ClientOfflineError()],
     ['a command cut off', new SocketClosedUnexpectedlyError()],
     ['a slow connect', new ConnectionTimeoutError()],
+    ['a Redis still reading its data after a start', new Error('LOADING Redis is loading the dataset in memory')],
     ['a client being shut', new DisconnectsClientError()],
   ]
   for (const [what, err] of cases) {
@@ -458,6 +460,13 @@ describe('V-17 an unreachable store answers 503, not 500', () => {
     expect(await Promise.all(['/api/auth/session', '/api/slate', '/api/accumulators', '/api/live', '/api/health'].map(status))).toEqual([503, 503, 503, 200, 503])
     expect((await get('/api/health')).body).toMatchObject({ status: 'degraded', redis: false })
     expect((await get('/api/auth/session')).body.detail).toMatch(/database/)
+  })
+
+  it('a database that holds the connection but never answers does not keep a signed-in request waiting (iteration 204)', async () => {
+    const auth = createAuth({ getDb: async () => partial({ getSession: () => new Promise(() => {}) }), accountTimeoutMs: 20 })
+    /** @type {unknown} */
+    const err = await new Promise((next) => { auth.attachUser(partial({ headers: { cookie: 'bp_session=some-session-token' } }), partial({}), next) })
+    expect(storeUnavailable(err)).toBe(true)
   })
 
   it('any other error is still a 500 internal_error', async () => {

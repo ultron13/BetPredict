@@ -5,7 +5,7 @@
 
 /** How each source id contributes. Never treat bookmaker prices as expert opinion. */
 import { nEff as effectiveSources, independentSources, naiveBayes, confusionPosterior } from './aggregate.mjs'
-import { sameTeam, teamKey, canonicalMarket } from './identity.mjs'
+import { sameTeam, teamKey, canonicalMarket, DROP, GENERIC } from './identity.mjs'
 import { unpackLegs } from './legPack.mjs'
 import { settleScore } from './models/score-matrix.mjs'
 
@@ -150,33 +150,36 @@ export function namedOutcome(tip, home, away) {
 /** What may follow a team in a pick that says only that it wins. */
 const WINS = /\s+(?:to win|wins?|victory|ml|moneyline)$/i
 const PLAIN_DRAW = /^(?:(?:the )?(?:match|game) to (?:end|finish) (?:in |as )?)?(?:(?:a|the) )?draw$/i
-/** Small words inside club names ("Deportivo de La Coruña"). */
-const NAME_WORDS = new Set(['de', 'del', 'da', 'do', 'dos', 'das', 'di', 'la', 'le', 'el', 'al', 'of', 'the', 'and', 'van', 'der', 'den', 'und', 'e', 'y', 'i'])
+/** Small words inside club names ("Deportivo de La Coruña"), and short forms identity.mjs does not list. */
+const NAME_WORDS = new Set('de del da do dos das di la le el al of the and van der den und e y i utd hnk'.split(' '))
 /** Words that are a condition even when written as part of a name ("Arsenal (ET)", "Arsenal On Penalties"). */
-const CONDITION_WORDS = new Set(['et', 'aet', 'ot', 'extra', 'time', 'overtime', 'penalties', 'pens', 'pk', 'on', 'in', 'after', 'before', 'with', 'without', 'no', 'not', 'or', 'to', 'win', 'wins', 'draw', 'only', 'from', 'by', 'if', 'any', 'anytime', 'first', 'last', 'scorer', 'comeback', 'clean', 'sheet', 'nil', 'both', 'score', 'goal', 'goals', 'easily', 'lead', 'qualify', 'half'])
+const CONDITION_WORDS = new Set('et aet ot extra time overtime penalties penalty pens pk on in after before with without no not or to win wins draw only from by if any anytime first last scorer comeback clean sheet nil both score goal goals easily lead qualify half ht ft gg ng btts cs early late twice comfortably shootout shutout over under youth'.split(' '))
 /** @param {unknown} s */
 const nameWords = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[A-Za-z0-9]+/g) ?? []
 
 /**
  * Whether the words a pick adds to a team's own name could belong to a club's name ("West Ham
  * United" for West Ham, "1. FC Köln", "Schalke 04") and not be a condition ("Arsenal without
- * conceding"): capitals, small name words or a year, never a comma or a word that sets a condition.
- * @param {string} name @param {string} team
+ * conceding"). Only words known from club names, unless the pick says "to win" in full (`asName`): what stands before
+ * that is a name ("Partizan Belgrade to win"), so capitals, small name words or a year do too, never in brackets
+ * or after a comma. Without it, capitals alone let "Arsenal Avoid Defeat" count as a win (iteration 204).
+ * @param {string} name @param {string} team @param {boolean} asName
  */
-function onlyNameWords(name, team) {
+function onlyNameWords(name, team, asName) {
   const own = new Set(nameWords(team).map((w) => w.toLowerCase()))
   const extra = nameWords(name).filter((w) => !own.has(w.toLowerCase()))
-  if (extra.length && /[,;]/.test(name)) return false
+  if (!asName) return extra.every((w) => [DROP, GENERIC, NAME_WORDS].some((words) => words.has(w.toLowerCase())) || /^(?:0\d|1[89]\d\d)$/.test(w))
+  if (extra.length && /[,;:()[\]+]/.test(name)) return false
   return extra.every((w, i) => {
     const l = w.toLowerCase()
     if (CONDITION_WORDS.has(l)) return false
-    if (/^\d+$/.test(w)) return w.length > 1 || (i === 0 && name.startsWith(w))
-    return NAME_WORDS.has(l) || /^[A-Z]/.test(w)
+    if (/^\d+$/.test(w)) return w.length > 1 || (i === 0 && name.startsWith(`${w}.`))
+    return NAME_WORDS.has(l) || /^[A-Z][A-Za-z]*$/.test(w)
   })
 }
 
-/** The side a text is the name of, and nothing more. @param {string} name @param {string} home @param {string} away @returns {'home' | 'away' | null} */
-function sideNamed(name, home, away) {
+/** The side a text is the name of, and nothing more. @param {string} name @param {string} home @param {string} away @param {boolean} [asName] see `onlyNameWords` @returns {'home' | 'away' | null} */
+function sideNamed(name, home, away, asName = false) {
   // The exact name first: "Al Ahli" and "Al Ahli Jeddah" are both the same team by the loose rule.
   const exact = (/** @type {string} */ s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
   for (const same of [(/** @type {string} */ t) => t.trim().toLowerCase() === name.toLowerCase(), (/** @type {string} */ t) => exact(t) !== '' && exact(t) === exact(name)]) {
@@ -192,7 +195,7 @@ function sideNamed(name, home, away) {
   const h = sameTeam(name, home)
   const a = sameTeam(name, away)
   if (h === a) return null
-  return onlyNameWords(name, h ? home : away) ? (h ? 'home' : 'away') : null
+  return onlyNameWords(name, h ? home : away, asName) ? (h ? 'home' : 'away') : null
 }
 
 /** Whether a text speaks of one of the sides, whatever else it says. @param {string} text @param {string | null | undefined} home @param {string | null | undefined} away */
@@ -212,12 +215,12 @@ function pickedSide(pick, home, away) {
   if (!text || !home || !away) return null
   const beat = /^(.+?)\s+to beat\s+(.+)$/i.exec(text)
   if (beat) {
-    const side = sideNamed(beat[1], home, away)
-    const other = sideNamed(beat[2], home, away)
+    const side = sideNamed(beat[1], home, away, true)
+    const other = sideNamed(beat[2], home, away, true)
     return side && other && side !== other ? side : null
   }
   const name = text.replace(WINS, '')
-  return name ? sideNamed(name, home, away) : null
+  return name ? sideNamed(name, home, away, /\s+to win$/i.test(text)) : null
 }
 
 /**

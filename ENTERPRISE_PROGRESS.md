@@ -1561,6 +1561,18 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Review of iterations 200 to 203 (iteration 204, 2027-01-01).** Read line by line, each suspicion tried. Fixed:
+  - **Grading still leaned on a list of refused conditions** (200): a capital was enough to make a word part of a team's name,
+    so "Arsenal Avoid Defeat" and "Arsenal Loses" were graded as a win. Now a bare name may add only club words; only
+    "... to win" in full may carry a longer name ("Partizan Belgrade to win"). None of 7,525 stored picks changed grade.
+  - **A log could be made to start a break** (202): `redis:keep-breaks` read the `message` of a browser's error report, which a
+    visitor writes, as a hosting provider's record. A record with the server's own `msg` is no longer opened.
+  - **A Redis that hangs kept signed-in requests waiting for good**, and since 202 `/data`, the fallback, with them. Who is
+    signed in is now asked for 6 seconds at most, then it is a 503 (or, for `/data`, the public file). `LOADING` is a 503 too.
+  - **Offline visitors without an account were told "your account could not be reached"** (201). The wording now fits both.
+  - Left: an odd word before "to win" in full ("Arsenal Trophy to win") still reads as part of the name; no stored pick has one.
+    The main script is within a few bytes of its budget. A hung Redis still holds requests that need no account (`/api/slate`), as it did before: `store.mjs` has no time limit on a
+    command. And a monthly limit set while signed out is hidden when the account check fails, since it may not be this person's.
 - [x] **The last two findings of the release audit (iteration 203, 2027-01-01).**
   - **An impossible football score was accepted** (200-0): one limit, 999, served every sport. Each now has its own
     (`LIMITS.finalScoreMaxBySport`): football 31, the international record; basketball 300; cricket stays at 999. A refused score

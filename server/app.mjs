@@ -167,7 +167,7 @@ const STORE_DOWN_ERRORS = [ClientClosedError, ClientOfflineError, ConnectionTime
 /** True for errors that mean Redis could not be reached (store.mjs and node-redis), not a bug (V-17). */
 export function storeUnavailable(/** @type {unknown} */ err) {
   const e = /** @type {{ message?: unknown, code?: unknown, name?: unknown }} */ (err)
-  return Boolean(err) && (String(e.message ?? '').startsWith('redis:') || STORE_DOWN_CODES.has(String(e.code)) || STORE_DOWN_ERRORS.some((C) => err instanceof C))
+  return Boolean(err) && (/^(?:redis:|LOADING )/.test(String(e.message ?? '')) /* LOADING: started, still reading its data */ || STORE_DOWN_CODES.has(String(e.code)) || STORE_DOWN_ERRORS.some((C) => err instanceof C))
 }
 
 /**

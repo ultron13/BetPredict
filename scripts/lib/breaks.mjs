@@ -79,7 +79,9 @@ export function breaksInLog(text, now = Date.now()) {
       if (r.msg === 'self_exclusion_set') {
         const until = running(r.until, now)
         if (until && typeof r.userId === 'string' && USER_KEY.test(`user:${r.userId}`)) addAccount(out, r.userId, until)
-      } else if (!wrapped && typeof r.message === 'string') read(r.message, true)
+      // Only a record that is not the server's own, which always has `msg`: a browser's error report has a `message` too,
+      // and a visitor writes it (iteration 204).
+      } else if (!wrapped && r.msg === undefined && typeof r.message === 'string') read(r.message, true)
     }
   }
   read(text, false)

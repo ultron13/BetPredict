@@ -24,6 +24,9 @@ describe('result picks with a condition', () => {
     ['Arsenal U21 to win', 2, 0], ['Arsenal Women to win', 2, 0], ['Arsenal to beat Chelsea on penalties', 2, 1], ['Arsenal to beat Spurs', 2, 1],
     ['Arsenal to win or draw on penalties', 1, 1], ['Arsenal, Saka anytime', 2, 1], ['Draw and Arsenal on penalties', 1, 1], ['Chelsea to hold Arsenal to a draw', 1, 1],
     ['Arsenal to win easily', 2, 1], ['x', 2, 1],
+    // Conditions written as a title (iteration 204): capitals alone made them part of the name.
+    ['Arsenal Avoid Defeat', 1, 0], ['Arsenal Loses', 1, 0], ['Arsenal Undefeated', 1, 0], ['Arsenal Late Win', 2, 1], ['Arsenal Narrow Win', 3, 0], ['Arsenal GG', 1, 0],
+    ['Arsenal FT', 1, 0], ['Q1 Arsenal', 1, 0], ['Arsenal Saka', 2, 1], ['Arsenal 10', 1, 0], ['Arsenal Champions', 1, 0], ['Arsenal (Shutout) to win', 2, 1], ['Arsenal + Saka to win', 2, 1], ['Arsenal Twice To Win', 2, 1], ['Arsenal Youth to win', 2, 1], ['Avoid Defeat Arsenal or Draw', 1, 0],
   ])('%s is void', (pick, hg, ag) => {
     expect(grade(pick, hg, ag)).toBe('void')
     expect(pickOutcome({ market: 'Match Result', pick }, H, A)).toBeNull() // nor does it count as a vote
@@ -52,6 +55,8 @@ describe('plain result picks are graded as before', () => {
     ['Bodo/Glimt to win', 'Bodo Glimt', 'Lens'], ['Brighton & Hove Albion to win', 'Brighton', 'Hull'], ['Schalke 04 to win', 'Schalke', 'Mainz'],
     ['Borussia Mönchengladbach to win', 'Borussia Monchengladbach', 'Mainz'], ['Deportivo de La Coruña to win', 'La Coruna', 'Lugo'],
     ['Al Ahli Jeddah to win', 'Al Ahli Jeddah', 'Al Ahli'], ['Bayern Munich II to win', 'Bayern Munich II', 'Ulm'], ['Lazio Women to win', 'Lazio (w)', 'Roma (w)'],
+    ['Leeds United', 'Leeds', 'Hull'], ['FC Porto', 'Porto', 'Braga'], ['Partizan Belgrade to win', 'FK Partizan', 'Vojvodina'], ['1899 Hoffenheim to win', 'Hoffenheim', 'Mainz'],
+    ['National Bank of Egypt to win', 'National Bank', 'Zamalek'], ['Unisport Bafang to beat Stade Renard', 'Unisport', 'Stade Renard'],
     ['England Under 21 to win', 'England Under 21', 'Wales Under 21'], ['Boston Celtics (incl. overtime)', 'Boston Celtics', 'New York Knicks'],
   ])('%s is won', (pick, h, a) => expect(grade(pick, 2, 0, h, a)).toBe('won'))
 

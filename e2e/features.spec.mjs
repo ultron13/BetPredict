@@ -845,7 +845,7 @@ test('while the database is down, a signed-in person is told so, and their bets 
   const down = (/** @type {import('@playwright/test').Route} */ r) => r.fulfill({ status: 503, contentType: 'application/problem+json', body: '{"type":"urn:betpredict:problem:service_unavailable"}' })
   await page.route('**/api/auth/session', down)
   await page.goto('/tracker')
-  await expect(page.getByText(/Your account could not be reached\. Anything saved in it is not shown/)).toBeVisible()
+  await expect(page.getByText(/Accounts could not be reached\. If you have one, what is saved in it is not shown/)).toBeVisible()
   await expect(page.getByText(/Sign in to keep them/)).toHaveCount(0)
   await page.unroute('**/api/auth/session', down)
   await page.getByRole('banner').getByRole('button', { name: /Reconnect/ }).click()

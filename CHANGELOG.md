@@ -18,6 +18,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- Conditions written as a title, such as "Arsenal Avoid Defeat" or "Arsenal Loses", are void. They were graded as a plain win.
+- A database that stops answering no longer leaves signed-in people waiting for good: after 6 seconds they are told.
+- Visitors without an account are no longer told that "your account" could not be reached when they are offline.
 - A football score no match has ever had, such as 200-0, is refused instead of grading picks; basketball has its own limit too.
 - Starting a break deletes the matches saved on the device for use without a connection. They were hidden before, not removed.
 - On a self-hosted server, the stored copy of the day's picks (`/data`) is closed during a break, like the rest.

@@ -117,7 +117,7 @@ function YourBetsBody({ slate, go }) {
   const mixed = new Set(bets.filter((b) => b.stake).map((b) => b.currency)).size > 1
   const last = bets.find((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status))
   const how = { won: 'won', lost: 'lost', void: 'void', cashed: 'cashed out' }[last?.status ?? ''] ?? ''
-  if (!bets.length && away) return <EmptyState title="Your account could not be reached">Bets saved in it are not shown until it can be.</EmptyState>
+  if (!bets.length && away) return <EmptyState title="No tracked bets to show">Bets kept in an account are not shown until it can be reached.</EmptyState>
   if (!bets.length) {
     return (
       <EmptyState title="No tracked bets" action={<button type="button" className="btn" onClick={() => go('/builder')}>Open the builder</button>}>
@@ -211,7 +211,7 @@ function SavedAccumulators({ slip, slate, go }) {
           <button type="button" className="btn btn--ghost" onClick={() => setSignIn(true)}>Sign in</button>
         </p>
       )}
-      {open.length > 0 && auth?.unreachable && <p className="dash-line muted">Your account could not be reached.</p>}
+      {open.length > 0 && auth?.unreachable && <p className="dash-line muted">Those kept in an account are not shown until it can be reached.</p>}
       {signIn && <AuthDialog onClose={() => setSignIn(false)} />}
     </div>
   )

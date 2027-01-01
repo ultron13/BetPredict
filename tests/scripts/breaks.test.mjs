@@ -26,6 +26,8 @@ describe('breaks in a log', () => {
 
   it('takes nothing from text a visitor sent, a damaged line or an impossible date', () => {
     const log = [
+      // The server's own record of a browser's error report, whose text the browser wrote (iteration 204).
+      JSON.stringify({ level: 'error', msg: 'client_error', kind: 'error', message: event(A, at(7)) }),
       JSON.stringify({ level: 'info', msg: 'request', path: `/x?${event(A, at(7))}` }),
       JSON.stringify({ message: JSON.stringify({ level: 'warn', msg: 'client_error', message: event(A, at(7)) }) }),
       `self_exclusion_set ${A} ${at(7)}`, event(A, at(7)).slice(0, -5), event(A, at(4000)), event(A, 'soon'), event('ann', at(7)),

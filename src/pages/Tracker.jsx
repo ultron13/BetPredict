@@ -258,7 +258,7 @@ function MyBets({ slate, go }) {
       ))}
     </div>
   )
-  if (!allBets.length && away) return <EmptyState title="No tracked bets to show">Your account could not be reached, so its bets are not listed.</EmptyState>
+  if (!allBets.length && away) return <EmptyState title="No tracked bets to show">Bets kept in an account are not listed until it can be reached.</EmptyState>
   if (!allBets.length) {
     return (
       <EmptyState
@@ -847,7 +847,7 @@ export function SavedOutcomes({ slate }) {
     const { grades } = gradeWithStored(s, slates)
     return { status: settleTracked(s, grades).status, categories: accaCategories(s) }
   })), [saved, slates])
-  if (!saved.length && away) return <EmptyState title="No saved accumulators to show">Your account could not be reached, so its accumulators are not counted.</EmptyState>
+  if (!saved.length && away) return <EmptyState title="No saved accumulators to show">Accumulators kept in an account are not counted until it can be reached.</EmptyState>
   if (!saved.length) {
     return <EmptyState title="No saved accumulators yet">Save an accumulator in the builder; its outcome is recorded here once its matches are settled.</EmptyState>
   }
