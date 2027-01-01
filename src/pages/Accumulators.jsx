@@ -112,6 +112,8 @@ function MarketMix({ markets }) {
 export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
 import MatchCombos from '../components/MatchCombos.jsx'
+import CalendarButton from '../components/CalendarButton.jsx'
+import { legMatches } from '../lib/calendar.js'
 import ShareTicket from '../components/ShareTicket.jsx'
 import { SyncProblem } from '../components/SyncNotice.jsx'
 import TicketsPosted, { postedTickets } from '../components/TicketsPosted.jsx'
@@ -306,6 +308,8 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
           </tbody>
         </table>
       </TableScroll>
+      {/* Under the selections: on a phone another button above them would push them down. */}
+      <div className="acca-actions"><CalendarButton key={`cal-${acca.id}`} matches={legMatches(shown.legs.map((l) => ({ ...l, date: l.date ?? slate.slateDate })), slates)} /></div>
     </article>
   )
 }

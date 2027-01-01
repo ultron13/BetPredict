@@ -8,6 +8,8 @@ import { ResultBadge } from './predictions.jsx'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
 import { COPY_NOTE } from '../../shared/slip.mjs'
+import CalendarButton from './CalendarButton.jsx'
+import { legMatches } from '../lib/calendar.js'
 import ShareTicket from './ShareTicket.jsx'
 import { SyncProblem } from './SyncNotice.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
@@ -77,6 +79,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
         <button type="button" className="btn" onClick={copy}>{msg === 'Copied' ? <Check {...ICON} /> : <Copy {...ICON} />} {msg || 'Copy selections'}</button>
         <span className="sr-only" role="status">{msg}</span>
         <ShareTicket ticket={{ date: slate.slateDate, size: t.size, ticket: t.ticket, batch: null, combo: true }} />
+        <CalendarButton matches={legMatches(t.parts.map((p) => ({ ...p, date: slate.slateDate })), [slate])} />
         {slip && !tracked && (
           <button type="button" className="btn" onClick={() => { focusAfter(() => viewRef.current); setTried(true); slip.track(legs, `BetPredict ${t.size}-match combo · no. ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' }) }}>
             <Ticket {...ICON} /> Track as placed

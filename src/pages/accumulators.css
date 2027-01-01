@@ -38,3 +38,4 @@
 .combo-match p, .combo-match ul { margin: 0; }
 .combo-match ul { display: grid; gap: 6px; padding: 0; list-style: none; font-size: 14px; }
 .combo-match li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.acca-actions:empty { display: none; }

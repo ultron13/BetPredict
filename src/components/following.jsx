@@ -3,6 +3,7 @@
 import { useRef } from 'react'
 import { Star, X } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
+import CalendarButton from './CalendarButton.jsx'
 import NoticeSwitch from './NoticeSwitch.jsx'
 import { ResultBadge } from './predictions.jsx'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
@@ -10,8 +11,11 @@ import { useFollowed, isFollowed, hasFollowed, toggleFollow } from '../hooks/use
 
 /** @typedef {import('../lib/matches.js').ViewMatch} ViewMatch */
 
+/** What the calendar file needs of matches not decided or postponed. @param {ViewMatch[]} ms */
+const forCalendar = (ms) => ms.filter((m) => !m.result && !m.postponed).map((m) => ({ sport: m.sportKey, matchId: m.id, home: m.home, away: m.away, kickoffUtc: m.kickoffUtc }))
+
 /** One for each team and, where a source names it, the competition. */
-/** @param {{ match: Pick<ViewMatch, 'sportKey' | 'home' | 'away'> & { league?: string | null } }} props */
+/** @param {{ match: ViewMatch }} props */
 export function FollowButtons({ match: m }) {
   const list = useFollowed()
   const button = (/** @type {string | null | undefined} */ name, /** @type {'competition' | undefined} */ kind = undefined) => {
@@ -23,7 +27,7 @@ export function FollowButtons({ match: m }) {
       </button>
     )
   }
-  return <div className="toolbar">{button(m.home)}{button(m.away)}{button(m.league, 'competition')}</div>
+  return <div className="toolbar">{button(m.home)}{button(m.away)}{button(m.league, 'competition')}<CalendarButton matches={forCalendar([m])} ghost /></div>
 }
 
 /**
@@ -69,6 +73,7 @@ export function FollowingPanel({ matches, go }) {
           {mine.length > PANEL_MATCHES && <li className="muted">and {mine.length - PANEL_MATCHES} more under Predictions</li>}
         </ul>
       ) : <EmptyState title="No match you follow">None of the teams and competitions you follow is listed for this day.</EmptyState>}
+      <div className="toolbar"><CalendarButton matches={forCalendar(mine)} ghost /></div>
       <NoticeSwitch kind="matches" />
     </Panel>
   )

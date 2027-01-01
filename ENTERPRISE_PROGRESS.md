@@ -1560,6 +1560,16 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Kick-offs in the reader's own calendar (iteration 197, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 7).**
+  - `src/lib/calendar.js` writes an iCalendar file (RFC 5545) and `CalendarButton` saves it: on an opened match, for every
+    followed match of the day on Overview, and on daily, mixed and combo accumulators.
+  - An event has the teams and the start. Others may see a person's calendar, so it names no site, pick, price or link; it sets
+    no reminder and does not mark the person busy. No source gives an end, so 2 hours are shown and the event says it is a guess.
+  - Starts are as now listed, in UTC. Started, finished and postponed matches are left out; those without an exact start are
+    counted in the message. A match keeps its UID, so a later file can move it.
+  - Made in the browser: no route, no account, nothing stored. During a break the pages that offer it are closed.
+  - Not tried on an iPhone, nor installed to one's home screen there.
+  - Tests: `calendar.test.jsx`, `features.spec.mjs`.
 - [x] **Open bets that share a match (iteration 196, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 6).**
   - `openMatches` (`shared/compare.mjs`) groups the undecided selections of a person's open bets by match. The Bet tracker
     lists those in two or more bets: how many, what is staked on those bets, who backs what, and whether some of them cannot

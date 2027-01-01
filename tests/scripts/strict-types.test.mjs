@@ -47,7 +47,7 @@ const FLOOR = [
   // iterations 31 and 32: the frontend helpers and the React hooks
   'src/lib/accaLegs.js', 'src/lib/accumulators.js', 'src/lib/admin.js', 'src/lib/analytics.js',
   'src/lib/api.js', 'src/lib/assistant.js', 'src/lib/assistantStatus.js', 'src/lib/assistantFocus.js', 'src/lib/auth.js', 'src/lib/clientErrors.js',
-  'src/lib/catalog.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/format.js', 'src/lib/http.js',
+  'src/lib/catalog.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/calendar.js', 'src/lib/format.js', 'src/lib/http.js',
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',
   'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusAfter.js', 'src/hooks/useFocusAnswer.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
@@ -78,7 +78,7 @@ const FLOOR = [
   'src/pages/Builder.jsx',
   // The Admin page, the Responsible gambling page, the App shell and the entry file: all of src/
   // (iteration 45).
-  'src/pages/Admin.jsx', 'src/pages/HowWeGrade.jsx', 'src/pages/Numbers.jsx', 'src/components/SpendLimit.jsx', 'src/components/ShareTicket.jsx', 'src/components/MatchCombos.jsx', 'server/share.mjs', 'src/hooks/useSpendLimit.js', 'src/pages/Legal.jsx', 'src/pages/SourceRecord.jsx', 'src/pages/ResponsibleGambling.jsx', 'src/App.jsx', 'src/main.jsx',
+  'src/pages/Admin.jsx', 'src/pages/HowWeGrade.jsx', 'src/pages/Numbers.jsx', 'src/components/SpendLimit.jsx', 'src/components/ShareTicket.jsx', 'src/components/CalendarButton.jsx', 'src/components/MatchCombos.jsx', 'server/share.mjs', 'src/hooks/useSpendLimit.js', 'src/pages/Legal.jsx', 'src/pages/SourceRecord.jsx', 'src/pages/ResponsibleGambling.jsx', 'src/App.jsx', 'src/main.jsx',
   // The server entry points and the slate repack script, already strict-clean (iteration 45).
   'server/index.mjs', 'server/vercel.mjs', 'api/index.mjs', 'scripts/repack-slates.mjs',
   // The football-data.co.uk loader and the history, backtest and model scripts (iteration 46).

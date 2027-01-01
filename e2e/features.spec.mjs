@@ -799,3 +799,37 @@ test('a downloaded record of posted accumulators matches its fingerprint; a chan
   await page.setViewportSize({ width: 320, height: 700 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
+
+test('kick-offs are saved as a calendar file from Overview, an opened match and a combo (iteration 197)', async ({ page }) => {
+  await adult(page)
+  const at = new Date(E2E_NOW.getTime() + 2 * 3_600_000).toISOString()
+  await page.route('**/api/slate*', async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const m = body.sports?.find((/** @type {{ key: string }} */ s) => s.key === 'football')?.matches[0]
+    if (m && body.slateDate === TODAY) Object.assign(m, { home: 'Sampleton', kickoffUtc: at })
+    await route.fulfill({ response: res, json: body })
+  })
+  await page.addInitScript(() => localStorage.setItem('betpredict.teams', JSON.stringify([{ sport: 'football', name: 'Sampleton' }])))
+  const saved = async (/** @type {import('@playwright/test').Locator} */ within) => {
+    const wait = page.waitForEvent('download')
+    await within.getByRole('button', { name: 'Add to calendar' }).first().click()
+    const download = await wait
+    expect(download.suggestedFilename()).toMatch(/^kick-offs-.*\.ics$/)
+    await expect(within.getByText(/^Saved \d+ kick-offs?: open the file/)).toBeVisible()
+    return readFile(await download.path(), 'utf8')
+  }
+  await page.goto('/')
+  const file = await saved(page.getByRole('region', { name: 'Following' }))
+  expect(file).toContain('SUMMARY:Sampleton v ')
+  expect(file).toContain(`DTSTART:${at.replace(/[-:]|\.\d+/g, '')}`)
+  await page.goto('/predictions?teams=followed')
+  const row = page.getByRole('article').first()
+  await row.locator('button[aria-expanded]').click()
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await saved(row)).toContain('SUMMARY:Sampleton v ')
+  await page.goto('/accumulators?view=combos')
+  const combo = page.getByRole('article', { name: /match combo/ }).first()
+  expect((await saved(combo)).match(/BEGIN:VEVENT/g)?.length).toBeGreaterThanOrEqual(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})

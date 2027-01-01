@@ -54,6 +54,14 @@ describe('Accumulators page', () => {
     expect(within(card).getAllByText('No result source').length).toBeGreaterThan(0)
     expect(within(card).getByText(/6 pending \(1 with no result source: it cannot be graded\)/)).toBeInTheDocument()
   })
+  it('offers the kick-offs for a calendar under the selections, so they stay high on a phone (iteration 197)', () => {
+    const s = testSlate()
+    for (const m of s.sports[0].matches) Object.assign(m, { kickoffUtc: new Date(Date.now() + 3_600_000).toISOString() })
+    renderPage(s)
+    const card = within(screen.getByRole('article', { name: '6-selection accumulator, number 1' }))
+    const button = card.getByRole('button', { name: 'Add to calendar' })
+    expect(card.getByRole('table').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
   it('shows the 6-selection accumulator by default with its figures, AI summary and legs', async () => {
     const s = testSlate()
     const setParams = renderPage(s)
