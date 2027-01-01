@@ -1,6 +1,8 @@
 // I-07 (PROMPT_IMPROVE.md): journeys for the features added since B17: the accumulator size
 // picker and ticket switcher, Results with settled matches, the stale-slate notice and the
 // admin Refresh panel. Mobile (375 px) versions are in mobile.spec.mjs.
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { test, expect } from './test.mjs'
 import { axeViolations } from './axe.mjs'
 import { AxeBuilder } from '@axe-core/playwright'
@@ -775,4 +777,25 @@ test('using less data downloads no web fonts and saves nothing for offline use, 
   await fresh.getByLabel('Data use').selectOption('normal')
   await expect.poll(() => fonts.length).toBeGreaterThan(0)
   await context.close()
+})
+
+// Iteration 195: the file a visitor downloads has the fingerprint shown, and the page recognises it later.
+test('a downloaded record of posted accumulators matches its fingerprint; a changed one does not', async ({ page }) => {
+  await adult(page)
+  await page.goto('/how-we-grade')
+  const first = page.getByRole('list', { name: 'Fingerprints, newest first' }).getByRole('listitem').first()
+  const shown = await first.locator('code').innerText()
+  const wait = page.waitForEvent('download')
+  await first.getByRole('link', { name: /^Download the file/ }).click()
+  const download = await wait
+  expect(download.suggestedFilename()).toMatch(/^betpredict-\d{4}-\d\d-\d\d-\w+\.json$/)
+  const bytes = await readFile(await download.path())
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe(shown)
+  const input = page.getByLabel('Check a file you kept')
+  await input.setInputFiles({ name: 'kept.json', mimeType: 'application/json', buffer: bytes })
+  await expect(page.getByText(/^It matches: /)).toBeVisible()
+  await input.setInputFiles({ name: 'kept.json', mimeType: 'application/json', buffer: Buffer.from(bytes.toString('utf8').replace('"number": 1', '"number": 2')) })
+  await expect(page.getByText(/^No fingerprint of ours matches/)).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })

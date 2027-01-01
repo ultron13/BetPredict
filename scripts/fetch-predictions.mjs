@@ -21,7 +21,8 @@ import { writeFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { saveSlate, getSlate, listDates, close as closeStore } from './lib/store.mjs'
+import { saveSlate, getSlate, listDates, listPosted, appendPosted, close as closeStore } from './lib/store.mjs'
+import { recordPosted } from './lib/posted-record.mjs'
 import { getDb } from './lib/db.mjs'
 import { listActiveSports, getOdds, eventToEntry, apiKey, takeErrors, footballLeagues, FOOTBALL_ODDS } from './lib/odds-api.mjs'
 import { getHtml, takeRetries } from './lib/http.mjs'
@@ -309,6 +310,7 @@ export async function fillSummaries({
 
 export async function run({
   dateISO = todayISO(), out = /** @type {string | null} */ (OUT), save = saveSlate, load = getSlate,
+  posted = /** @type {import('./lib/posted-record.mjs').PostedStore | null} */ (save === saveSlate ? { listPosted, appendPosted } : null),
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
   db = getDb, env = process.env, statsFetch = globalThis.fetch, statsSleep = undefined, excluded = null, clock = () => new Date(),
   // In the API process (server/refresh.mjs IN_PROCESS_STEPS) the Redis client is shared, so it
@@ -579,6 +581,15 @@ export async function run({
   try {
     await save(dateISO, payload)
     plog.log(`[fetch] saved slate ${dateISO} to Redis`, { date: dateISO })
+    // Their fingerprints (iteration 195). A failure never fails the run: the next one records them.
+    if (posted) {
+      try {
+        const added = await recordPosted(posted, payload, { now: clock() })
+        if (added.length) plog.log(`[fetch] recorded ${added.length} posted set(s) of accumulators`, { recorded: added.map((e) => e.hash) })
+      } catch (e) {
+        plog.warn(`[fetch] could not record the posted accumulators (${/** @type {Error} */ (e).message})`)
+      }
+    }
   } catch (e) {
     const err = /** @type {Error} */ (e)
     plog.warn(`[fetch] Redis save failed (is Redis running?): ${err.message}`, { error: err.message })

@@ -11,6 +11,7 @@
  * refuses a remote Redis and a database that holds anything it did not make. The admin console's
  * "Refresh now" still asks the real sources, so real matches would join the sample ones.
  */
+import { recordPosted } from './lib/posted-record.mjs'
 import { pathToFileURL } from 'node:url'
 import { addDays, localDate, slateZone } from '../shared/dates.mjs'
 import { buildAccumulators } from '../shared/accumulators.mjs'
@@ -58,7 +59,7 @@ export async function claim(client, { fresh = false } = {}) {
 /** @typedef {import('./fetch-predictions.mjs').FetchSlate} FetchSlate */
 /**
  * @typedef {{ getSlate: (date: string) => Promise<unknown>, saveSlate: (date: string, slate: unknown, opts?: { index?: boolean }) => Promise<unknown> }
- *   & Omit<import('./settle.mjs').SettleStore, 'closeStore'>} DemoStore
+ *   & Omit<import('./settle.mjs').SettleStore, 'closeStore'> & Partial<import('./lib/posted-record.mjs').PostedStore>} DemoStore
  */
 
 /**
@@ -71,6 +72,8 @@ export async function seedDemo(store, { now = new Date(), pastDays = PAST_DAYS, 
   const tz = slateZone()
   const today = /** @type {string} */ (localDate(now, tz))
   let added = 0
+  /** @type {string[]} */
+  const fresh = []
   /** @type {Map<string, FetchSlate>} */
   const days = new Map()
   // The furthest day first: a day's mixed accumulators need the days after it.
@@ -97,6 +100,11 @@ export async function seedDemo(store, { now = new Date(), pastDays = PAST_DAYS, 
     }
     await store.saveSlate(date, slate, { index: i <= 0 })
     added++
+    if (i <= 0) fresh.push(date)
+  }
+  const { listPosted, appendPosted } = store
+  if (listPosted && appendPosted) {
+    for (const date of fresh.sort()) await recordPosted({ listPosted, appendPosted }, /** @type {FetchSlate} */ (days.get(date)), { now: date < today ? new Date(`${date}T00:00:00Z`) : now })
   }
   const { map: results, list, put, check: validation } = createResultsMap()
   for (const [date, slate] of days) {

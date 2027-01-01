@@ -34,3 +34,10 @@
 /* Goal trends of an opened match (MatchStats.jsx). */
 .stats-trends { margin-top: 12px; }
 .stats-trends .data-table th { white-space: normal; overflow-wrap: anywhere; }
+
+/* Fingerprints of what was posted (PostedRecord.jsx). */
+.posted-list { margin: 0; padding: 0 18px; list-style: none; }
+.posted-list li { display: grid; gap: 4px; justify-items: start; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.posted-list code { max-width: 100%; overflow-wrap: anywhere; }
+.posted-file input { display: block; max-width: 100%; margin: 6px 0; }
+.posted-list a { display: inline-flex; align-items: center; min-height: 32px; }

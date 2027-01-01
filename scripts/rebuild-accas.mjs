@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { getClient, getSlate, listDates, saveSlate, close as closeStore } from './lib/store.mjs'
+import { getClient, getSlate, listDates, saveSlate, listPosted, appendPosted, close as closeStore } from './lib/store.mjs'
 import { materialise } from './lib/results.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
@@ -23,6 +23,7 @@ import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { checkStoredSlate } from './lib/stored-slate.mjs'
 import { loadExcludedMatches, dropExcludedMatches } from './lib/exclusions.mjs'
+import { recordPosted } from './lib/posted-record.mjs'
 import { localDate, slateZone } from '../shared/dates.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -36,7 +37,8 @@ const ENV_FILE = join(ROOT, '.env')
  * @typedef {import('./lib/slate.mjs').SlTicket} RTicket
  * @typedef {import('./lib/slate.mjs').SlSlate & { sources?: import('./lib/acca-ai.mjs').AiSources }} RSlate
  * @typedef {{ getClient: () => Promise<unknown>, getSlate: (date: string) => Promise<RSlate | null>, listDates: () => Promise<string[]>,
- *   saveSlate(date: string, slate: RSlate): Promise<unknown>, closeStore: () => Promise<unknown> }} RStore
+ *   saveSlate(date: string, slate: RSlate): Promise<unknown>, closeStore: () => Promise<unknown> }
+ *   & Partial<import('./lib/posted-record.mjs').PostedStore>} RStore
  */
 
 /**
@@ -88,7 +90,7 @@ const perSize = (/** @type {Array<{ size: number, status?: string }> | undefined
  */
 export async function run({
   date = null, ai = false, sizes = null, excluded = null, dataDir = DATA, now = new Date(), log = console.log,
-  store = { getClient, getSlate, listDates, saveSlate, closeStore },
+  store = { getClient, getSlate, listDates, saveSlate, listPosted, appendPosted, closeStore },
   summarise = summariseAccumulators, aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
 } = {}) {
   const list = excluded ?? await loadExcludedMatches()
@@ -126,6 +128,9 @@ export async function run({
         rebuild(slate, { now, sizes, excluded: list })
         await addAi(slate)
         await store.saveSlate(target, slate)
+        // The rebuilt accumulators are a new version beside the posted ones (iteration 195).
+        const { listPosted: entries, appendPosted: append } = store
+        if (entries && append) await recordPosted({ listPosted: entries, appendPosted: append }, slate, { now })
         const slates = (await Promise.all(dates.map((d) => (d === target ? slate : store.getSlate(d))))).filter(/** @returns {s is RSlate} */ (s) => s != null)
         await materialise(slates, dates, dataDir)
         log(`[rebuild-accas] ${target} (Redis): tickets per size ${perSize(slate.accumulators)}`)

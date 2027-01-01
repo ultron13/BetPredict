@@ -94,7 +94,7 @@ export const SERVER_RECORDS = [
 ]
 
 /** Key families of the registry that hold nothing about a visitor. */
-export const NOT_PERSONAL_KEYS = ['push:keys', 'schema:version', 'settings', 'job:', 'jobs:index', 'jobs:failures', 'jobs:lastok:', 'usage:tools:calls', 'usage:tools:errors', 'cache:', 'slate:', 'slate:index', 'slate:rev', 'summary:', 'archive:ledger:', 'archive:ledger:dates', 'lock:']
+export const NOT_PERSONAL_KEYS = ['posted:log', 'posted:file:', 'push:keys', 'schema:version', 'settings', 'job:', 'jobs:index', 'jobs:failures', 'jobs:lastok:', 'usage:tools:calls', 'usage:tools:errors', 'cache:', 'slate:', 'slate:index', 'slate:rev', 'summary:', 'archive:ledger:', 'archive:ledger:dates', 'lock:']
 
 /** Companies that receive personal information in running BetPredict. */
 export const RECIPIENTS = [

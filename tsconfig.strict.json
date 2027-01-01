@@ -143,6 +143,8 @@
     "src/hooks/useTheme.js",
     "src/hooks/useLessData.js",
     "src/hooks/useMixed.js",
+    "src/components/PostedRecord.jsx",
+    "scripts/lib/posted-record.mjs",
     "src/hooks/useTrackedBets.js",
     "src/components/AgeGate.jsx",
     "src/components/CommandPalette.jsx",

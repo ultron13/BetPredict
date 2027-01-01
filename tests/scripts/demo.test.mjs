@@ -12,9 +12,13 @@ const NOW = new Date('2026-12-31T10:00:00Z')
 /** A store in memory that keeps copies, as Redis does. */
 function memoryStore() {
   const slates = new Map()
+  const posted = []
   const listed = new Set()
   return {
     slates,
+    posted,
+    listPosted: async () => [...posted],
+    appendPosted: async (entry) => { posted.push(entry); return true },
     getClient: async () => partial({}),
     getSlate: async (date) => (slates.has(date) ? clone(slates.get(date)) : null),
     saveSlate: async (date, slate, { index = true } = {}) => {
@@ -72,6 +76,9 @@ describe('seedDemo', () => {
     expect(today.accumulators.filter((a) => a.status === 'built').length).toBeGreaterThan(10)
     expect(today.combos.tickets.length).toBeGreaterThan(3)
     expect(today.mixed.batches).toHaveLength(1)
+    // What was posted is recorded, oldest day first and not for the days ahead (iteration 195).
+    expect([...new Set(store.posted.map((e) => e.date))]).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'])
+    expect(store.posted.filter((e) => e.date === '2026-12-31').map((e) => e.kind)).toEqual(['daily', 'combos', 'mixed'])
     const stats = computeStats(await Promise.all((await store.listDates()).map((d) => store.getSlate(d))), NOW)
     expect(JSON.stringify(stats)).toContain('"won"')
   })

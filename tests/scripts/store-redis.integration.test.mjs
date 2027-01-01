@@ -56,3 +56,25 @@ describe.skipIf(!URL)('B-30 refresh lock over real Redis', () => {
     expect(await store.releaseLock('refresh', 'a')).toBe(false)
   })
 })
+
+describe.skipIf(!URL)('the record of posted accumulators over real Redis (iteration 195)', () => {
+  it('two runs adding at once leave one chain, and a file comes back exactly', async () => {
+    process.env.REDIS_URL = URL
+    const store = await import('../../scripts/lib/store.mjs')
+    const { recordPosted, fingerprint } = await import('../../scripts/lib/posted-record.mjs')
+    const c = await store.getClient()
+    if (await c.exists(store.POSTED_LOG)) throw new Error('this database already holds a record; use an empty one')
+    const day = (/** @type {string} */ home) => ({ slateDate: '2026-12-05', accumulatorsMeta: {}, accumulators: [{ status: 'built', size: 2, ticket: 1, legs: [{ home, away: 'B', market: 'Match Result', pick: 'Draw' }] }] })
+    await Promise.all(['Atlético', 'Porto', 'Celta'].map((h) => recordPosted(store, day(h))))
+    const log = await store.listPosted()
+    expect(log.map((e) => e.n)).toEqual(log.map((_, i) => i + 1))
+    expect(log.length).toBe(3)
+    for (const [i, e] of log.entries()) {
+      expect(e.previous).toBe(log[i - 1]?.hash ?? null)
+      expect(fingerprint(await store.getPostedFile(e.hash) ?? '')).toBe(e.hash)
+      expect(await c.ttl(store.POSTED_FILE(e.hash))).toBeGreaterThan(0)
+    }
+    await c.del([store.POSTED_LOG, ...log.map((e) => store.POSTED_FILE(e.hash))])
+    await store.close()
+  })
+})

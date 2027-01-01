@@ -18,6 +18,7 @@ import { createAssistant } from '../server/assistant.mjs'
 import { hashPassword } from '../server/auth.mjs'
 import { createDb, memoryKv } from '../scripts/lib/db.mjs'
 import { slate, match, tip } from '../tests/fixtures.mjs'
+import { recordPosted } from '../scripts/lib/posted-record.mjs'
 import { buildCombos } from '../shared/match-combos.mjs'
 import { buildAccumulators } from '../shared/accumulators.mjs'
 import { addDays, localDate, slateZone } from '../shared/dates.mjs'
@@ -192,7 +193,12 @@ export async function startE2eServer({ port = PORT } = {}) {
   await db.createUser({ email: ADMIN.email, passwordHash: await hashPassword(ADMIN.password), role: 'admin', terms: TERMS_VERSION })
   const job = await db.createJob('fetch', {})
   await db.finishJob(job.id, { status: 'ok', meta: { sources: { model: { status: 'ok', count: 12 }, sm: { status: 'ok', count: 2 } } } })
-  const store = { listDates: async () => retained, getSlate: async (d) => byDate.get(d) ?? null, getSlates: async (ds) => ds.map((d) => byDate.get(d)).filter(Boolean), ping: async () => true }
+  // What was posted today, with its fingerprints (iteration 195).
+  const postedLog = []
+  const postedFiles = new Map()
+  await recordPosted({ listPosted: async () => [...postedLog], appendPosted: async (e, text) => { postedLog.push(e); postedFiles.set(e.hash, text); return true } }, byDate.get(TODAY))
+  const store = { listDates: async () => retained, getSlate: async (d) => byDate.get(d) ?? null, getSlates: async (ds) => ds.map((d) => byDate.get(d)).filter(Boolean), ping: async () => true,
+    listPosted: async () => postedLog, getPostedFile: async (h) => postedFiles.get(h) ?? null }
   const app = createApp({
     store, db, distDir: resolve(import.meta.dirname, '../dist'), log: () => {},
     // Page loads make several API calls each; the per-minute limits are for the public internet.

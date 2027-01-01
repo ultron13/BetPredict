@@ -15,9 +15,14 @@ function stored(date = '2026-12-04', n = 12) {
 }
 
 function memoryStore(slates, { down = false } = {}) {
+  /** @type {import('../../scripts/lib/posted-record.mjs').PostedEntry[]} */
+  const posted = []
   const db = new Map(slates.map((s) => [s.slateDate, structuredClone(s)]))
   return {
     db,
+    posted,
+    listPosted: async () => [...posted],
+    appendPosted: async (e) => { posted.push(e); return true },
     getClient: vi.fn(async () => { if (down) throw new Error('ECONNREFUSED') }),
     listDates: vi.fn(async () => [...db.keys()].sort().reverse()),
     getSlate: vi.fn(async (d) => structuredClone(db.get(d) ?? null)),
@@ -58,6 +63,8 @@ describe('rebuild-accas (ACCA-T-10)', () => {
     const out = await run({ dataDir: dir, store, log, now: new Date('2026-12-05T08:00:00Z') })
     expect(fetch).not.toHaveBeenCalled()
     expect(out.from).toBe('redis')
+    // The rebuilt set is recorded as posted (iteration 195).
+    expect(store.posted.map((e) => [e.date, e.kind])).toEqual([[out.date, 'daily']])
     expect(out.date).toBe('2026-12-04')
     const saved = store.db.get('2026-12-04')
     const sixes = saved.accumulators.filter((a) => a.size === 6 && a.status === 'built')

@@ -640,6 +640,23 @@ describe('ingestion jobs and source switches (B10)', () => {
     expect(p.ingest.providers.sm).toMatchObject({ status: 'ok', count: 1 })
   })
 
+  it('records what it posted after saving it, and a failure to do so never fails the run (iteration 195)', async () => {
+    quiet()
+    const { run } = await import('../../scripts/fetch-predictions.mjs')
+    stubNetwork([['https://www.bettingexpert.com/', bettingexpertHtml('x', [])]])
+    /** @type {string[]} */
+    const order = []
+    const opts = { dateISO: '2026-12-04', out: null, load: async () => null, aiKey: '', env: {}, close: async () => { order.push('close') }, requireSave: true, save: async () => { order.push('save') } }
+    const posted = { listPosted: async () => { order.push('list'); return [] }, appendPosted: async () => { order.push('append'); return true } }
+    await run({ ...opts, db: memDb(), posted })
+    expect(order.slice(0, 2)).toEqual(['save', 'list'])
+    expect(order.at(-1)).toBe('close')
+    await expect(run({ ...opts, db: memDb(), posted: { ...posted, listPosted: () => Promise.reject(new Error('down')) } })).resolves.toBeTruthy()
+    order.length = 0
+    await expect(run({ ...opts, db: memDb(), posted, save: () => Promise.reject(new Error('down')) })).rejects.toThrow('not saved')
+    expect(order).toEqual(['close']) // nothing unsaved is recorded
+  })
+
   it('go-live review (2026-12-22): under SOURCE_TERMS=enforce the sources whose terms forbid this use are never contacted, unless permitted', async () => {
     const db = createDb(memoryKv(), { log: { warn: () => {} } })
     const side = (cls, name) => `<div class='${cls}'><div class='goals'>-</div><div class='name'><a href='#'>${name}</a></div></div>`

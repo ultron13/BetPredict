@@ -3,6 +3,8 @@
 // uses, so the page cannot say one thing and the record another. When a rule in
 // scripts/lib/settlement.mjs, scripts/lib/slate.mjs or shared/track-record.mjs changes, change the text too.
 import { Panel, TableScroll } from '../components/ui.jsx'
+import { PostedRecord } from '../components/PostedRecord.jsx'
+import '../components/cards.css'
 import { GradeBadge } from '../components/predictions.jsx'
 import { gradeTip } from '../../shared/predictions.mjs'
 
@@ -78,6 +80,8 @@ export default function HowWeGrade({ go }) {
         </ul>
         <p className="panel-pad">See the record on {link('/results', 'Results & history')} and {link('/analytics', 'Performance')}, and read {link('/numbers', 'What the numbers mean')}.</p>
       </Panel>
+
+      <PostedRecord />
     </div>
   )
 }

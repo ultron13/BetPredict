@@ -252,6 +252,41 @@ export async function getLedgerArchive({ before } = {}) {
   return days
 }
 
+// The record of posted accumulators (iteration 195, posted-record.mjs): the fingerprints for good, each file for
+// as long as its day's slate.
+export const POSTED_LOG = 'posted:log'
+export const POSTED_FILE = (/** @type {string} */ hash) => `posted:file:${hash}`
+
+/** Adds an entry and its file only while the newest entry is still number ARGV[1]: one atomic step. */
+export const APPEND_POSTED_LUA = `
+local top = redis.call('ZREVRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+if tonumber(top[2] or '0') ~= tonumber(ARGV[1]) then return 0 end
+redis.call('SET', KEYS[2], ARGV[3], 'EX', ARGV[4])
+redis.call('ZADD', KEYS[1], tonumber(ARGV[1]) + 1, ARGV[2])
+return 1`
+
+/** Every entry, oldest first. @returns {Promise<import('./posted-record.mjs').PostedEntry[]>} */
+export async function listPosted() {
+  const c = await getClient()
+  return (await c.zRange(POSTED_LOG, 0, -1)).map((raw) => JSON.parse(raw))
+}
+
+/**
+ * False when another entry took its place first: nothing is written then.
+ * @param {import('./posted-record.mjs').PostedEntry} entry @param {string} text its file
+ */
+export async function appendPosted(entry, text) {
+  const c = await getClient()
+  const args = [String(entry.n - 1), JSON.stringify(entry), await pack(text), String(TTL_SECONDS)]
+  return Number(await c.eval(APPEND_POSTED_LUA, { keys: [POSTED_LOG, POSTED_FILE(entry.hash)], arguments: args })) === 1
+}
+
+/** The file with that fingerprint, exactly as recorded; null once it has expired. @param {string} hash @returns {Promise<string | null>} */
+export async function getPostedFile(hash) {
+  const c = await getClient()
+  return unpack(await c.get(POSTED_FILE(hash)))
+}
+
 /** The slates' revision (0 before the first write). */
 export async function getRev() {
   const c = await getClient()

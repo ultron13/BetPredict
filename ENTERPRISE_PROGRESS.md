@@ -1560,6 +1560,20 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **A record outsiders can check (iteration 195, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 4, without the witness).**
+  - After each save of the day, `recordPosted` (`scripts/lib/posted-record.mjs`) writes every newly posted or changed set
+    (daily, combos, each mixed batch) to a file. Its SHA-256 is the fingerprint; the file names the one before it. A rebuild
+    is a new version beside the old one. Provisional accumulators are not recorded. A failed recording is logged, never
+    fatal, and the next run records the set with that later time.
+  - The file holds our accumulators' selections only: no backers, links, prices or other sources' picks (their terms).
+  - Stored as `posted:log` (for good) and `posted:file:{sha256}` (31 days); one Lua script adds both, so two runs at once
+    cannot fork the chain (tested on a real Redis). Read by `GET /api/posted` and `/api/posted-file`, behind the break and bot checks.
+  - *How we grade* lists them, offers the download and checks a file a visitor kept (hashed in the browser, not sent). It says
+    what this does not prove: the times are ours, and it is proof only to somebody who kept a file or fingerprint.
+  - Open, for the owner: an outside witness (OpenTimestamps, or a public repository that receives each fingerprint).
+  - Debt: the model's own forecasts are not recorded, as the model is off; add them when it is switched on. The chain
+    lasts as long as the database does (the persistent one is deferred); a restore from backup can lose the newest entries.
+  - Tests: `posted-record.test.mjs`, `posted.test.mjs`, `posted-record.test.jsx`, `store*.test.mjs`, `pipeline.test.mjs`, `features.spec.mjs`.
 - [x] **Less data per visit (iteration 194, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 5).**
   - Measured on the 10 December snapshot (256 matches, gzip): the day was 65.6 kB, 31.7 kB without its mixed batches, which
     only one view shows. The app now asks for `mixed=apart` (the day, with `mixedBatches`), and for `mixed=only` when the

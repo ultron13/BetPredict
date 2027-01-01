@@ -25,7 +25,14 @@ vi.mock('redis', () => ({
       async del(k) { return state.kv.delete(k) ? 1 : 0 },
       async get(k) { return state.kv.get(k)?.v ?? null },
       // RELEASE_LOCK_LUA (B-30), run as one step like Redis runs a script.
-      async eval(_script, { keys, arguments: args }) {
+      async eval(script, { keys, arguments: args }) {
+        if (script.includes('ZREVRANGE')) { // APPEND_POSTED_LUA; the integration test runs the real one
+          const z = state.zset.get(keys[0]) || new Map()
+          if (Math.max(0, ...z.values()) !== Number(args[0])) return 0
+          state.kv.set(keys[1], { v: args[2], ex: Number(args[3]) })
+          state.zset.set(keys[0], z.set(args[1], Number(args[0]) + 1))
+          return 1
+        }
         if (state.kv.get(keys[0])?.v !== args[0]) return 0
         state.kv.delete(keys[0])
         return 1
@@ -279,5 +286,25 @@ describe('slate revision and stored summaries (2026-12-15)', () => {
     expect(await store.getSummary('stats')).toBeNull()
     state.kv.set('summary:stats', { v: JSON.stringify([1, 2]) })
     expect(await store.getSummary('stats')).toBeNull()
+  })
+})
+
+describe('the record of posted accumulators (iteration 195)', () => {
+  const entry = (n, hash) => ({ n, date: '2026-12-05', kind: /** @type {const} */ ('daily'), version: 1, recordedAt: '2026-12-05T00:01:00.000Z', postedAt: null, firstKickOff: null, unknownKickOffs: 0, accumulators: 1, content: 'c', hash, previous: null })
+  it('keeps entries in order and each file exactly, for as long as its day', async () => {
+    expect(await store.listPosted()).toEqual([])
+    const text = '{\n "pick": "Atlético to win"\n}\n'
+    expect(await store.appendPosted(entry(1, 'aa'), text)).toBe(true)
+    expect(await store.appendPosted(entry(2, 'bb'), 'x')).toBe(true)
+    expect((await store.listPosted()).map((e) => e.hash)).toEqual(['aa', 'bb'])
+    expect(await store.getPostedFile('aa')).toBe(text)
+    expect(state.kv.get('posted:file:aa').ex).toBe(store.TTL_SECONDS)
+    expect(await store.getPostedFile('zz')).toBeNull()
+  })
+  it('refuses an entry whose place is taken, and writes nothing', async () => {
+    await store.appendPosted(entry(1, 'aa'), 'x')
+    expect(await store.appendPosted(entry(1, 'cc'), 'y')).toBe(false)
+    expect(await store.listPosted()).toHaveLength(1)
+    expect(await store.getPostedFile('cc')).toBeNull()
   })
 })

@@ -10,6 +10,7 @@
  *   GET /api/slate?date=   slate for a date (defaults to the most recent); &tickets=count: without its tickets, with their count (S-14); &mixed=apart or only: without the mixed batches, or just them; &legs=packed: legs' match details sent once
  *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
  *   GET /api/source-record?source=  one source's graded record and its latest picks
+ *   GET /api/posted[?fingerprint=]  fingerprints of the accumulators as posted; GET /api/posted-file?fingerprint= the file itself
  *   GET /api/sports?date=  lightweight sport list + counts for a date
  *   GET  /api/accumulators/history?status=&kind=  BetPredict accumulators in the retained window, graded; kind=mixed: the mixed tickets; kind=combos: the same-match combos
  *   GET  /api/assistant    whether the AI assistant is configured (and which model)
@@ -91,7 +92,7 @@ const BROTLI = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } }
  * @typedef {Awaited<ReturnType<typeof jsonBody>>} Body
  * @typedef {typeof import('../scripts/lib/store.mjs')} StoreModule
  * @typedef {Pick<StoreModule, 'listDates' | 'getSlate' | 'ping'>
- *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary' | 'getLedgerArchive' | 'acquireLock' | 'releaseLock'>>} AppStore
+ *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary' | 'getLedgerArchive' | 'listPosted' | 'getPostedFile' | 'acquireLock' | 'releaseLock'>>} AppStore
  *   the slate store: the Redis module, or a fake with the same calls (the lock calls are needed
  *   only with `cron`, and checked when it is given)
  * @typedef {Awaited<ReturnType<typeof defaultGetDb>>} Db
@@ -598,6 +599,28 @@ export function createApp({
       return jsonBody({ updatedAt: new Date().toISOString(), source, windowDays: RETAIN_DAYS, history, ...sourceReport(rows, source), recent: recent.get(source) ?? [] })
     })
     sendBody(req, res.set(PUBLIC_CACHE), body)
+  }))
+
+  // The fingerprints of what was posted (iteration 195, scripts/lib/posted-record.mjs): the retained days', or
+  // the one asked for, which may be older than its file.
+  const loadPosted = () => cached('posted', async () => (store.listPosted ? await store.listPosted() : []))
+  const isFingerprint = (/** @type {unknown} */ v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
+  app.get('/api/posted', route(async (req, res) => {
+    const { fingerprint: wanted } = req.query
+    if (wanted !== undefined && !isFingerprint(wanted)) return res.status(400).json({ error: 'invalid_fingerprint', message: 'fingerprint must be 64 characters, 0-9 and a-f' })
+    const all = await loadPosted()
+    const from = addDays(/** @type {string} */ (localDate(new Date(), slateZone())), -RETAIN_DAYS)
+    const entries = all.filter((e) => (wanted ? e.hash === wanted : e.date > from)).reverse().map(({ content: _, ...e }) => e)
+    res.set(PUBLIC_CACHE).json({ entries })
+  }))
+  app.get('/api/posted-file', route(async (req, res) => {
+    const { fingerprint: wanted } = req.query
+    if (!isFingerprint(wanted)) return res.status(400).json({ error: 'invalid_fingerprint', message: 'fingerprint must be 64 characters, 0-9 and a-f' })
+    const entry = (await loadPosted()).find((e) => e.hash === wanted)
+    const text = entry && store.getPostedFile ? await store.getPostedFile(entry.hash) : null
+    if (!entry || text == null) return res.status(404).json({ error: 'not_found', message: `No file with this fingerprint. Files are kept for ${RETAIN_DAYS} days.` })
+    const name = ['betpredict', entry.date, entry.kind, entry.batch, entry.version > 1 ? `v${entry.version}` : null].filter((x) => x != null).join('-')
+    res.set(PUBLIC_CACHE).set('Content-Disposition', `attachment; filename="${name}.json"`).type('application/json; charset=utf-8').send(text)
   }))
 
   const HISTORY_STATUS = new Set(['won', 'lost', 'void', 'pending'])
