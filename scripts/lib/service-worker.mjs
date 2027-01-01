@@ -2,7 +2,8 @@
 // matches a visitor loaded, so an installed BetPredict opens without a connection.
 //
 // The network always comes first: a page or the day's matches are read from what was saved only
-// when the request cannot be made at all. Saved matches carry the time they were saved
+// when the request cannot be made at all, and are deleted once the server says this browser is on a break
+// (src/hooks/useAuth.js deletes them as the break starts). Saved matches carry the time they were saved
 // (SAVED_HEADER), so the app says they are old. Nothing about an account is ever saved: /api
 // requests other than the day's public matches are left alone.
 //
@@ -97,6 +98,8 @@ export function worker(self, { version, files, savedUrls, savedHeader }) {
         try {
           const res = await self.fetch(request)
           if (res.ok) e.waitUntil(save(at, res.clone()).catch(() => {}))
+          // A break: what was saved before it goes (iteration 203). Any other refusal leaves it.
+          else if (res.status === 403) e.waitUntil(res.clone().text().then((t) => (t.includes('self_excluded') ? self.caches.delete(MATCHES) : false)).catch(() => {}))
           return res
         } catch (err) {
           const saved = await (await self.caches.open(MATCHES)).match(at, { ignoreVary: true })

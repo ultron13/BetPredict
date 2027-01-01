@@ -66,7 +66,7 @@ export const BROWSER_ITEMS = [
   { name: 'betpredict.notices', kind: 'storage', when: 'You turn a notice on or off', why: 'Remembers which notices you asked for, which you have seen, and which account gets them on this device', until: 'You clear it' },
   { name: 'betpredict.limit', kind: 'storage', when: 'You set a monthly limit in the bet tracker while signed out', why: 'Remembers your limit and when you last looked at it', until: 'You remove the limit, or clear it' },
   { name: 'betpredict.break', kind: 'storage', when: 'You start a break from BetPredict', why: 'Keeps your break in force when there is no connection', until: 'Your next visit after the break ends' },
-  { name: 'bp-matches', kind: 'storage', when: 'You open the site', why: 'Holds the last matches you loaded, to show without a connection', until: 'You clear it' },
+  { name: 'bp-matches', kind: 'storage', when: 'You open the site', why: 'Holds the last matches you loaded, to show without a connection', until: 'You start a break, or clear it' },
   { name: 'bp-files-*', kind: 'storage', when: 'You open the site', why: 'Holds the site\'s own files, so it opens without a connection', until: 'The site is updated, or you clear it' },
   { name: 'betpredict.slip.v1', kind: 'storage', when: 'You open the site', why: 'Holds the accumulator you are building', until: 'You clear it' },
   { name: 'betpredict.saved.v1', kind: 'storage', when: 'You open the site', why: 'Holds the accumulators you save while signed out', until: 'You clear it' },

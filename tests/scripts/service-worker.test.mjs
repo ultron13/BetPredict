@@ -102,6 +102,18 @@ describe('the offline worker', () => {
     expect(await (await b.ask(SAVED_URL))?.json()).toEqual({ day: 2 })
   })
 
+  it('deletes the saved matches when the server refuses for a break, and passes the refusal on (iteration 203)', async () => {
+    const b = await installed()
+    expect(b.stores.get('bp-matches')?.size).toBe(1)
+    b.state.net = async () => json({ type: 'urn:betpredict:problem:self_excluded' }, 403)
+    const res = await b.ask(SAVED_URL)
+    expect(res?.status).toBe(403)
+    expect(await res?.json()).toEqual({ type: 'urn:betpredict:problem:self_excluded' })
+    expect(b.stores.has('bp-matches')).toBe(false)
+    b.state.net = down
+    await expect(b.ask(SAVED_URL)).rejects.toThrow('Failed to fetch')
+  })
+
   it('passes on the server’s refusals and errors, and never saves them', async () => {
     const b = await installed()
     for (const status of [403, 503]) {

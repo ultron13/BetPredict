@@ -18,6 +18,15 @@ describe('finalScoreProblems', () => {
     }
   })
 
+  it('refuses a score no match of the sport has had (iteration 203)', () => {
+    const score = (/** @type {number} */ hg, /** @type {string} */ sport) => finalScoreProblems({ home: 'A FC', away: 'B FC', hg, ag: 0, sport })
+    expect(score(200, 'football')).toEqual(['home score 200 is not a whole number from 0 to 31'])
+    expect(score(31, 'football')).toEqual([]) // Australia 31-0 American Samoa, 2001
+    expect(score(186, 'basketball')).toEqual([])
+    expect(score(301, 'basketball')).toHaveLength(1)
+    expect(score(952, 'cricket')).toEqual([])
+  })
+
   it('refuses unusable names, the same team twice and malformed dates', () => {
     expect(finalScoreProblems({ home: '<b>Arsenal</b>', away: 'Chelsea', hg: 1, ag: 0 })).toEqual(['home team contains markup'])
     expect(finalScoreProblems({ home: 'Arsenal', away: ' arsenal', hg: 1, ag: 0 })).toEqual(['home and away are the same team'])
@@ -52,6 +61,14 @@ describe('addResult', () => {
     expect(check.rejected).toBe(2)
     expect(check.reasons[0]).toBe('Statarea: Arsenal v Chelsea: home score -3 is not a whole number from 0 to 999')
     expect(log).toHaveBeenCalledWith('warn', 'result_rejected', expect.objectContaining({ source: 'Statarea', problems: [expect.stringMatching(/home score -3/)] }))
+  })
+
+  it('an impossible football score leaves the place for the next source (iteration 203)', () => {
+    const { map, put, check } = createResultsMap({ log: quiet() })
+    put('Arsenal', 'Chelsea', 200, 0, '2026-12-05', 'TheSportsDB', 'football')
+    put('Arsenal', 'Chelsea', 2, 0, '2026-12-05', 'OpenLigaDB', 'football')
+    expect(map.get('arsenal|chelsea')).toMatchObject({ hg: 2, ag: 0, source: 'OpenLigaDB' })
+    expect(check).toMatchObject({ rejected: 1, conflicts: 0 })
   })
 
   it('when sources disagree the first stands, and the disagreement is counted and logged', () => {

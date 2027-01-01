@@ -1561,6 +1561,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The last two findings of the release audit (iteration 203, 2027-01-01).**
+  - **An impossible football score was accepted** (200-0): one limit, 999, served every sport. Each now has its own
+    (`LIMITS.finalScoreMaxBySport`): football 31, the international record; basketball 300; cricket stays at 999. A refused score
+    leaves the place for the next source. The owner's manual score names no sport and keeps 999.
+  - **The matches saved for offline use stayed on the device during a break**, hidden but not removed. The app deletes them as
+    soon as it knows of a break, and the offline worker when the server refuses for one; another refusal leaves them.
 - [x] **Two ways a break could end early (iteration 202, 2027-01-01).** From the release audit:
   - **The stored picks stayed open on a self-hosted server.** `/data` was served without the break check (Vercel's build
     leaves these files out). It is now checked by the address as `express.static` reads it, so `//data` and `/%64ata`

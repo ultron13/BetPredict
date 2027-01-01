@@ -18,6 +18,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- A football score no match has ever had, such as 200-0, is refused instead of grading picks; basketball has its own limit too.
+- Starting a break deletes the matches saved on the device for use without a connection. They were hidden before, not removed.
 - On a self-hosted server, the stored copy of the day's picks (`/data`) is closed during a break, like the rest.
 - Restoring a backup no longer ends breaks started after it was made: `npm run redis:keep-breaks` sets them again, and the recovery guide says when.
 - While the database cannot be reached, a signed-in person is told so, and the page asks again by itself. Before, the Bet tracker showed no saved bets and said to sign in to keep them. A bet tracked meanwhile is offered to the account afterwards.

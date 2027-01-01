@@ -1,7 +1,7 @@
 // Iteration 148: installed or not, BetPredict opens without a connection and says its matches are old.
 import http from 'node:http'
 import { test, expect } from './test.mjs'
-import { adult, signIn } from './helpers.mjs'
+import { adult, newAccount, register, signIn } from './helpers.mjs'
 import { ADMIN } from './server.mjs'
 import { axeViolations } from './axe.mjs'
 
@@ -64,16 +64,37 @@ test('opens offline with the saved matches, on any page, and goes back to live o
   await expect(page.getByText('You are offline.')).toHaveCount(0)
 })
 
+/** How many answers the offline worker holds. @param {import('@playwright/test').Page} page */
+const savedMatches = (page) => page.evaluate(async () => (await caches.has('bp-matches') ? (await (await caches.open('bp-matches')).keys()).length : 0))
+
+test('starting a break deletes the matches saved on the device (iteration 203)', async ({ page, context }) => {
+  await ready(page)
+  await expect.poll(() => savedMatches(page)).toBeGreaterThan(0)
+  await register(page, newAccount())
+  const status = await page.evaluate(async () => (await fetch('/api/auth/self-exclusion', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict' }, body: JSON.stringify({ period: '24h', confirm: true }),
+  })).status)
+  expect(status).toBe(200)
+  await page.goto(line.url + '/predictions')
+  await expect(page.getByRole('main')).toContainText(/break/i)
+  await expect.poll(() => savedMatches(page)).toBe(0)
+  line.cut()
+  await context.setOffline(true)
+  await page.goto(line.url + '/predictions')
+  await expect(page.getByRole('main')).toContainText(/break/i)
+  await expect(page.locator('.match')).toHaveCount(0)
+  expect(await savedMatches(page)).toBe(0)
+})
+
 test('a break holds offline too', async ({ page, context }) => {
   await ready(page)
   line.cut()
   await context.setOffline(true)
   await page.addInitScript((until) => window.localStorage.setItem('betpredict.break', until), new Date(Date.now() + 7 * 86_400_000).toISOString())
-  const kept = page.waitForResponse((r) => r.url().includes('/api/slate?legs=packed&mixed=apart') && r.ok())
   await page.goto(line.url + '/predictions')
   await expect(page.getByRole('main')).toContainText(/break/i)
-  // The saved matches are in by now: neither they nor any sign of them shows, in search either (iteration 190).
-  expect((await (await kept).json()).totals.matches).toBeGreaterThan(0)
+  // Neither the saved matches nor any sign of them shows, in search either (iteration 190), and they are deleted (203).
+  await expect.poll(() => savedMatches(page)).toBe(0)
   await page.waitForTimeout(500)
   await expect(page.getByRole('banner').getByText(/Offline|Updated/)).toHaveCount(0)
   await expect(page.getByText('You are offline.')).toHaveCount(0)

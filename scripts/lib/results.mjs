@@ -64,7 +64,7 @@ export const resultKey = (home, away, sport) => `${sport && sport !== 'football'
  * Adds a final score to `map` and `list`; `date` is the match's local date, or null when the
  * source has none; `source` names where the score came from (stored on the result, I-24).
  *
- * Every score is validated first (whole numbers 0–999, real team names, a real date): a bad
+ * Every score is validated first (whole numbers the sport allows, real team names, a real date): a bad
  * one is refused, counted in `check` and logged, and never grades a tip. When two sources
  * disagree on a match, the first one stands (sources are collected in order of trust: the
  * APIs, then the scraped pages), except that the owner's manual override replaces anything;
@@ -78,7 +78,7 @@ export const resultKey = (home, away, sport) => `${sport && sport !== 'football'
  */
 export function addResult(map, list, home, away, hg, ag, date = null, source = null, check = null, log = logger, sport = undefined) {
   if (hg == null || ag == null || hg === '' || ag === '') return
-  const problems = finalScoreProblems({ home, away, hg, ag, date })
+  const problems = finalScoreProblems({ home, away, hg, ag, date, sport })
   if (problems.length) {
     if (check) {
       check.rejected++

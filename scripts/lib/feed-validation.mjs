@@ -26,8 +26,11 @@ export const LIMITS = {
   oddsMin: 1, // exclusive: a decimal price must be above 1
   oddsMax: 1000,
   goalsMax: 30,
-  // Final scores of every sport settled (football goals, basketball points, cricket runs).
+  // The most one side can have scored, by sport (iteration 203: 200-0 was accepted as a football score). Above
+  // anything played at this level: 31 goals is football's international record. Cricket runs, and a score whose
+  // sport is not stated (the owner's own), keep the widest limit.
   finalScoreMax: 999,
+  finalScoreMaxBySport: /** @type {Record<string, number>} */ ({ football: 31, basketball: 300 }),
   kickoffWindowDays: 400,
   reasonsKept: 5,
 }
@@ -283,13 +286,14 @@ export function checkFeed(id, r, options) {
 
 /**
  * Why a final score from a results feed is unusable (an empty list when it is fine). Scores
- * arrive as numbers or numeric strings ("2"); they must be whole and within 0–999, so a
+ * arrive as numbers or numeric strings ("2"); they must be whole and within what the sport allows, so a
  * half-written "2.5", a negative or a runaway value never grades a tip.
- * @param {{ home: unknown, away: unknown, hg: unknown, ag: unknown, date?: unknown }} r
+ * @param {{ home: unknown, away: unknown, hg: unknown, ag: unknown, date?: unknown, sport?: string }} r
  * @returns {string[]}
  */
-export function finalScoreProblems({ home, away, hg, ag, date = null }) {
+export function finalScoreProblems({ home, away, hg, ag, date = null, sport = undefined }) {
   const out = []
+  const max = LIMITS.finalScoreMaxBySport[sport ?? ''] ?? LIMITS.finalScoreMax
   const h = textProblem(home, LIMITS.nameMax, 'home team')
   const a = textProblem(away, LIMITS.nameMax, 'away team')
   if (h) out.push(h)
@@ -297,7 +301,7 @@ export function finalScoreProblems({ home, away, hg, ag, date = null }) {
   if (!h && !a && String(home).trim().toLowerCase() === String(away).trim().toLowerCase()) out.push('home and away are the same team')
   for (const [k, v] of /** @type {const} */ ([['home score', hg], ['away score', ag]])) {
     const n = typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : v
-    if (!(Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= LIMITS.finalScoreMax)) out.push(`${k} ${JSON.stringify(v)} is not a whole number from 0 to ${LIMITS.finalScoreMax}`)
+    if (!(Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= max)) out.push(`${k} ${JSON.stringify(v)} is not a whole number from 0 to ${max}`)
   }
   if (date != null && !(typeof date === 'string' && DAY.test(date) && Number.isFinite(Date.parse(date)))) out.push(`date ${JSON.stringify(date)} is not YYYY-MM-DD`)
   return out

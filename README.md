@@ -571,7 +571,7 @@ request per 10 retained days, the 12 free-plan competitions) and TheSportsDB (fr
 only a few events a day). Preview sites shorten names ("Nottm Forest", "Qpr"), so a score is
 matched to a fixture by team identity (`shared/identity.mjs`), only among results of the slate's
 own date and the next day, and never when two results fit. Every score is validated first
-(whole numbers 0–999, real team names, a real date); a malformed one is refused and logged
+(whole numbers, at most 31 for football, 300 for basketball and 999 for cricket; real team names; a real date); a malformed one is refused and logged
 (`result_rejected`). When two sources disagree, the first in that order stands, except that a
 manual override replaces any of them; each disagreement is logged (`result_conflict`) and
 counted in the run's summary. **Without a result key most matches

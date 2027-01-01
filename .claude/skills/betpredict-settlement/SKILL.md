@@ -31,7 +31,7 @@ A wrong grade goes into the public track record and is never revisited, so the r
 5. **Picks are locked at kick-off** (`scripts/lib/pick-lock.mjs`, iteration 123): only a pick first
    seen before the stated start is graded. New code that adds or replaces tips on a stored match
    must keep to it (`startedBy`, `noteLate`, `setAsideLate`).
-6. **Validate feeds** (scripts/lib/feed-validation.mjs): reject impossible scores, record
+6. **Validate feeds** (scripts/lib/feed-validation.mjs): reject impossible scores (`LIMITS.finalScoreMaxBySport`: give a new sport its own), record
    conflicts between sources, and keep the validation totals on the settle job.
 
 ## Checks for every change

@@ -75,6 +75,10 @@ export function useAuthState() {
       else window.localStorage.removeItem(BREAK_KEY)
     } catch { /* storage off: nothing is saved to open offline either */ }
   }, [state.available, onBreak])
+  // The day the offline worker saved goes with the break, not only out of sight (iteration 203).
+  useEffect(() => {
+    if (onBreak) window.caches?.delete('bp-matches').catch(() => {})
+  }, [onBreak])
   const signIn = useCallback(async (/** @type {string} */ email, /** @type {string} */ password, /** @type {string | undefined} */ code) => {
     const user = await login(email, password, code)
     setState((s) => ({ ...s, user }))
