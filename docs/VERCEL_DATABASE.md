@@ -118,7 +118,8 @@ SRC_URL=$SRC_URL npm run redis:dump -- --from-env SRC_URL --out <backup folder>
 Restore with `RESTORE_URL=<target> npm run redis:dump-restore -- <file> --to-env RESTORE_URL`.
 It checks the `.sha256`, refuses a non-empty target unless `--replace` is given, and refuses
 a non-private host unless `--allow-remote` is given. Restoring into the cloud database also
-needs a verified backup taken the same day and the owner's written approval (20.0.3).
+needs a verified backup taken the same day and the owner's written approval (20.0.3). Then set the breaks
+started since the backup again with `npm run redis:keep-breaks` (BACKUP_AND_RECOVERY.md).
 
 **Drill, 2026-12-10:**
 - **Dump of production:** 15 keys (13 strings, 2 sorted sets; families `cache`, `job`,

@@ -41,7 +41,8 @@ only describes legs; it never picks, adds or removes a selection, and never give
 ## Responsible gambling and users' data
 
 - No urgency, "dropping odds" prompts, loss-chasing nudges, guaranteed-outcome wording or stake
-  suggestions. Respect self-exclusion breaks everywhere (UI and API).
+  suggestions. Respect self-exclusion breaks everywhere (UI, API and the
+  stored files under `/data`), and after a restore (`npm run redis:keep-breaks`).
 - Notices (`shared/notices.mjs`; to a phone, `server/push-notices.mjs`): facts only, off until asked for, none during a
   break, at night or after a tracked bet lost. A new kind keeps every one of these, in the app and on the phone.
 - The monthly limit (`shared/spend-limit.mjs`) blocks nothing, is never shown as money "left", and its amount stays out of

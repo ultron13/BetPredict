@@ -48,7 +48,10 @@ deployment exists.
   1. Dump what is there now (even if damaged).
   2. Get the owner's written approval.
   3. Run `npm run redis:dump-restore -- <file> --to-env RESTORE_URL --allow-remote
-     --replace`.
+     --replace`. Breaks running in the database it writes over are kept.
+  4. Set the breaks started since the backup again, from the dump of step 1 and from the logs: `npm run
+     redis:keep-breaks` (BACKUP_AND_RECOVERY.md, "Breaks started since the backup"). Into an empty
+     database this is the only thing that keeps them.
 - **Local backups** (`npm run redis:backup`, `docs/BACKUP_AND_RECOVERY.md`) cover the local
   and Docker Redis only.
 - **Never `FLUSHDB`** or rename keys in the cloud database without a backup verified the

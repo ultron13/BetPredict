@@ -34,6 +34,7 @@
     "server/config.mjs",
     "server/backup.mjs",
     "scripts/redis-dump.mjs",
+    "scripts/lib/breaks.mjs",
     "scripts/lib/http.mjs",
     "scripts/lib/exclusions.mjs",
     "scripts/lib/track-record.mjs",

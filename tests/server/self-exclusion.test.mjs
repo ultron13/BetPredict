@@ -1,5 +1,9 @@
 // Phase 4: self-exclusion enforced by the API (server/auth.mjs, server/app.mjs).
 import { describe, it, expect } from 'vitest'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { createServer, request as httpRequest } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
 import { SESSION_COOKIE, BREAK_COOKIE, deviceExclusion } from '../../server/auth.mjs'
@@ -180,6 +184,49 @@ describe('on this browser (bp_break)', () => {
     const res = await request(app).get('/api/stats').set(H).set('Cookie', `${cookie}; ${BREAK_COOKIE}=${encodeURIComponent(until)}`)
     expect(res.status).toBe(403)
     expect(res.body.until).toBe(until)
+  })
+
+  it('closes the stored copy of the picks, however its address is written (iteration 202)', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'dist-'))
+    await mkdir(join(dist, 'data', 'history'), { recursive: true })
+    await writeFile(join(dist, 'index.html'), '<!doctype html><div id="root"></div>')
+    await writeFile(join(dist, 'data', 'predictions.json'), '{"secret":"picks"}')
+    await writeFile(join(dist, 'data', 'history', '2026-12-02.json'), '{"secret":"picks"}')
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    let down = false
+    const app = createApp({ store, db: new Proxy(db, { get: (d, k) => (k === 'getSession' && down ? async () => { throw new Error('gone') } : d[k]) }), log: () => {}, distDir: dist, dataDir: join(dist, 'data') })
+    const reg = await request(app).post('/api/auth/register').set(H).send({ email: 'ann@example.com', password: PW })
+    const session = reg.headers['set-cookie'].find((c) => c.startsWith(`${SESSION_COOKIE}=`)).split(';')[0]
+    const device = `${BREAK_COOKIE}=${encodeURIComponent(new Date(Date.now() + 864e5).toISOString())}`
+    const server = createServer(app)
+    await new Promise((ok) => { server.listen(0, '127.0.0.1', () => ok(undefined)) })
+    // The address exactly as typed: a URL parser would tidy it first.
+    const open = (path, cookie = '') => new Promise((ok, no) => {
+      httpRequest({ port: /** @type {import('node:net').AddressInfo} */ (server.address()).port, host: '127.0.0.1', path, headers: cookie ? { cookie } : {} }, (res) => {
+        let text = ''
+        res.on('data', (d) => { text += d }).on('end', () => ok({ status: res.statusCode, text }))
+      }).on('error', no).end()
+    })
+    const PATHS = ['/data/predictions.json', '/data/history/2026-12-02.json', '/DATA/predictions.json', '//data/predictions.json', '/%64ata/predictions.json', '/data%2Fpredictions.json', '/./data/predictions.json', '/x/../data/predictions.json', '/%2e/data/predictions.json', '/x/%2e%2e/data/predictions.json']
+    try {
+      expect((await open(PATHS[0])).text).toContain('picks') // the public site
+      expect((await open(PATHS[0], session)).text).toContain('picks') // signed in, no break
+      await request(app).post('/api/auth/self-exclusion').set(H).set('Cookie', session).send({ period: '24h', confirm: true })
+      for (const cookie of [session, device]) {
+        for (const path of PATHS) {
+          const res = await open(path, cookie)
+          expect(res.text, path).not.toContain('picks')
+        }
+        const first = await open(PATHS[0], cookie)
+        expect([first.status, JSON.parse(first.text).type]).toEqual([403, problemType('self_excluded')])
+      }
+      // The database away: these files are what the app falls back to, and the browser's own mark still holds.
+      down = true
+      expect((await open(PATHS[0], session)).status).toBe(200)
+      expect((await open(PATHS[0], `${session}; ${device}`)).status).toBe(403)
+      // The app itself opens, to show the break screen.
+      expect((await open('/predictions', device)).status).toBe(200)
+    } finally { server.close() }
   })
 
   it('deviceExclusion ignores an ended, unreadable or implausibly long break', () => {

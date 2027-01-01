@@ -9,7 +9,7 @@ of test IDs (CALC-, ACC-, ADM-, SEC- and so on) is in [`TEST.md`](../TEST.md) at
 |---|---|---|---|
 | Unit | Vitest | `tests/shared`, `tests/scripts`, `tests/server` (`node` project) | pure logic with exact expected values: money, odds, scoring rules, calibration, settlement, identity |
 | Data layer contract | Vitest | `tests/scripts/db.test.mjs` | the same suite runs on `memoryKv` and on a scripted `redisKv` |
-| Integration, real Redis | Vitest | `tests/scripts/db-redis.integration.test.mjs` | runs only with `REDIS_TEST_URL` set to a disposable database (it is flushed; database 0 is refused). CI uses a Redis service on database 15 |
+| Integration, real Redis | Vitest | `tests/scripts/db-redis.integration.test.mjs` | runs only with `REDIS_TEST_URL` set to a disposable database, 2 or higher. This file flushes the database before it (14 for 15), which must be empty. CI uses a Redis service on database 15 |
 | API | Vitest + supertest | `tests/server/*` | the real Express app over in-memory storage; auth, CSRF, ownership, admin, metrics, config |
 | Startup | Vitest | `tests/server/config.test.mjs` | spawns `server/index.mjs` with a bad setting and expects exit 1 |
 | UI | Vitest + Testing Library (jsdom) | `tests/ui` (`ui` project) | role- and label-based queries, focus traps, accessibility attributes |

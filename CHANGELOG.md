@@ -18,6 +18,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- On a self-hosted server, the stored copy of the day's picks (`/data`) is closed during a break, like the rest.
+- Restoring a backup no longer ends breaks started after it was made: `npm run redis:keep-breaks` sets them again, and the recovery guide says when.
 - While the database cannot be reached, a signed-in person is told so, and the page asks again by itself. Before, the Bet tracker showed no saved bets and said to sign in to keep them. A bet tracked meanwhile is offered to the account afterwards.
 - Signed-in requests answer 503 with a time to retry while the database is down, not 500, and `/api/live` and `/api/health` no longer depend on the account.
 - A pick that puts a condition on a win ("to win without conceding", "on penalties") is void: before, some were graded as a plain win.

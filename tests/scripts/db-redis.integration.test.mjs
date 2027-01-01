@@ -1,13 +1,17 @@
 // B-20: saved-accumulator (and conversation) writes against a real Redis, as two API processes would make them.
 // Runs only with REDIS_TEST_URL set to a separate, disposable database (it is flushed), e.g.
 //   REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run tests/scripts/db-redis.integration.test.mjs
-// CI provides one (.github/workflows/ci.yml). Database 0 is refused.
+// CI provides one (.github/workflows/ci.yml). This file empties its database before each test, so it uses the one
+// before it (14 here): the other Redis files run at the same time in the one named, and lost their keys half-way
+// (iteration 202). It must be empty at the start, so nothing of anyone else's is flushed.
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { createClient } from 'redis'
 import { createDb, redisKv, exclusionKey } from '../../scripts/lib/db.mjs'
 
-const URL = process.env.REDIS_TEST_URL
-const dbIndex = URL ? Number(new globalThis.URL(URL).pathname.slice(1) || 0) : 0
+const named = process.env.REDIS_TEST_URL ? new globalThis.URL(process.env.REDIS_TEST_URL) : null
+const dbIndex = named ? Number(named.pathname.slice(1) || 0) - 1 : 0
+if (named) named.pathname = `/${dbIndex}`
+const URL = named?.href
 
 describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', () => {
   const clients = []
@@ -16,8 +20,9 @@ describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', 
   let kvB
   let pause = null // set to a promise: B's next read of an accumulator waits for it
   beforeAll(async () => {
-    if (!(dbIndex >= 1)) throw new Error('REDIS_TEST_URL must select a database other than 0 (it is flushed)')
+    if (!(dbIndex >= 1)) throw new Error('REDIS_TEST_URL must select database 2 or higher (the one before it is flushed)')
     for (let i = 0; i < 2; i++) clients.push(await createClient({ url: URL }).connect())
+    if (await clients[0].dbSize()) throw new Error(`database ${dbIndex} is not empty, and this test would flush it; empty it first if nothing in it matters`)
     const quiet = { log: { warn: () => {} } }
     A = createDb(redisKv(clients[0]), quiet)
     const real = redisKv(clients[1])
@@ -25,7 +30,7 @@ describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', 
     kvB = { ...real, get: async (k) => { const v = await real.get(k); if (pause && /^(acca|conv):/.test(k)) { const p = pause; pause = null; await p } return v } }
     B = createDb(kvB, quiet)
   })
-  afterAll(async () => { for (const c of clients) await c.quit() })
+  afterAll(async () => { if (A) await clients[0].flushDb(); for (const c of clients) await c.quit() })
   beforeEach(async () => { await clients[0].flushDb() })
 
   const setup = async () => {

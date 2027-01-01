@@ -1153,6 +1153,7 @@ redis:backup` copies a snapshot off the Docker volume, and `npm run redis:restor
 container. Both were rehearsed on 2026-12-09. Take a backup before every deploy. For a managed Redis
 (the Vercel deployment's database, Redis Cloud since 2026-12-17, which has no snapshot file), `npm run redis:dump` makes a
 logical copy and `npm run redis:dump-restore` restores it (`scripts/redis-dump.mjs`, [docs/VERCEL_DATABASE.md](docs/VERCEL_DATABASE.md)).
+After any restore, `npm run redis:keep-breaks` sets the self-exclusion breaks started since the backup again.
 
 ## Development
 

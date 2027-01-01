@@ -66,14 +66,39 @@ curl -s localhost:3099/api/slate | head -c 300
 Switch over:
 
 1. Stop the API (`SIGTERM`; it drains connections) and the cron jobs.
-2. Set `REDIS_URL` to the restored instance, or stop the old container and start the restored
+2. **Set the breaks started since the backup again** (next section), before anyone can sign in.
+3. Set `REDIS_URL` to the restored instance, or stop the old container and start the restored
    one on 6379 (`docker rm -f betpredict-redis-restore`, then `docker run ... -v
    betpredict-redis-restore-data:/data -p 6379:6379 ... --appendonly yes` under the live name).
-3. Start the API and check `GET /api/health`. Sign in, open a saved accumulator, and load the
+4. Start the API and check `GET /api/health`. Sign in, open a saved accumulator, and load the
    day's slate.
-4. Keep the old volume until the new one has run for a day.
+5. Keep the old volume until the new one has run for a day.
 
-Anything written after the backup was taken is lost, including accounts and saved accumulators.
+### Breaks started since the backup
+
+A backup does not know of a self-exclusion break started after it was made, so a restore alone opens those accounts
+again. With the API stopped, set them again from the best of these that you have; more than one is fine. A break is
+only ever made longer, so repeating it does no harm.
+
+```bash
+export RESTORE_URL=redis://127.0.0.1:6380
+# 1. The old database, if it still answers. Finds every break.
+OLD_URL=redis://127.0.0.1:6379 npm run redis:keep-breaks -- --from-env OLD_URL --to-env RESTORE_URL
+# 2. A newer copy made with `npm run redis:dump`, for example of the damaged database. Finds every break up to then.
+npm run redis:keep-breaks -- backups/redis-<time>.ndjson --to-env RESTORE_URL
+# 3. The API's log since the backup, as JSON lines (docker logs, or vercel logs --json).
+npm run redis:keep-breaks -- api.log --to-env RESTORE_URL
+```
+
+It prints `found`, `accounts` (breaks now in force), `addresses` (email addresses kept closed) and `missing`.
+`missing` counts accounts that are not in the backup: a log names an account by its number only, so that person could
+sign up again. Sources 1 and 2 keep the address closed instead. A log also goes back only as far as it is kept
+(GO_LIVE.md 1.4). If none of the three covers the time since the backup, breaks may be lost: tell the owner before
+opening the site. `npm run redis:dump-restore -- <file> --replace` keeps the breaks in the database it writes over by itself.
+
+### What is lost
+
+Anything else written after the backup was taken is lost, including accounts and saved accumulators.
 Slates and results for that period come back on the next `npm run update` / settle run.
 
 **Drill record:** 2026-12-09, local container, 76 keys (72 strings, 4 sorted sets). Every

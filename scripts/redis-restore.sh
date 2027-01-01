@@ -47,3 +47,4 @@ while docker exec "$NAME" redis-cli INFO persistence | grep -q '^loading:1'; do 
 after=$(docker exec "$NAME" redis-cli DBSIZE)
 [ "$after" = "$loaded" ] || { echo "key count changed across the AOF restart: $loaded -> $after" >&2; exit 1; }
 echo "restored: $NAME on :$PORT ($after keys) from $SRC"
+echo "before switching to it, set the breaks started since this backup: npm run redis:keep-breaks (docs/BACKUP_AND_RECOVERY.md)"

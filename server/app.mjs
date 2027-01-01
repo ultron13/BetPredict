@@ -42,7 +42,7 @@ import compression from 'compression'
 import cors from 'cors'
 import { rateLimit } from 'express-rate-limit'
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
@@ -413,10 +413,12 @@ export function createApp({
   // the account used, signed out or not (the bp_break cookie, server/auth.mjs; owner decision
   // 2026-12-20). Administrators keep the admin console, which runs the service, not betting.
   const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics', '/api/client-errors', '/api/assistant/stop'])
+  /** @param {Response} res @param {string} until */
+  const refuseBreak = (res, until) => res.set('Cache-Control', 'no-store').status(403).json({ error: 'self_excluded', until, message: `You chose a break from BetPredict until ${until}. Predictions, statistics, accumulators and the assistant are closed to this account and this browser until then.` })
   app.use('/api', (req, res, next) => {
     const until = activeExclusion(req.user) ?? deviceExclusion(req.headers.cookie)
     if (!until || EXCLUSION_OPEN.has(req.baseUrl + req.path) || (req.user?.role === 'admin' && req.path.startsWith('/admin'))) return next()
-    res.set('Cache-Control', 'no-store').status(403).json({ error: 'self_excluded', until, message: `You chose a break from BetPredict until ${until}. Predictions, statistics, accumulators and the assistant are closed to this account and this browser until then.` })
+    refuseBreak(res, until)
   })
 
   /** @type {(fn: (req: Request, res: Response) => unknown) => import('express').RequestHandler} */
@@ -842,6 +844,21 @@ export function createApp({
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 
   if (distDir && existsSync(distDir)) {
+    // The day's snapshots are closed during a break too (iteration 202). The path is read as express.static reads it:
+    // it decodes and tidies, so /%64ata/... and //data/... name the same files. These files are for when the database
+    // is down, so an account that cannot be read is not an error here: the browser's own mark still counts.
+    app.use((req, res, next) => {
+      let path = req.path
+      try { path = posix.normalize(decodeURIComponent(path)) } catch { /* express.static refuses it */ }
+      if (!/^\/+data(\/|$)/i.test(path)) return next()
+      const marked = deviceExclusion(req.headers.cookie)
+      if (marked) return refuseBreak(res, marked)
+      auth.attachUser(req, res, () => {
+        const until = activeExclusion(req.user)
+        if (until) refuseBreak(res, until)
+        else next()
+      })
+    })
     // Vite names built files by content hash, so /assets can be cached for good;
     // other files for an hour; index.html is revalidated so a deploy shows at once.
     app.use('/assets', express.static(join(distDir, 'assets'), { maxAge: '1y', immutable: true, index: false }))

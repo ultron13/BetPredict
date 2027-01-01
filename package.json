@@ -14,6 +14,7 @@
     "redis:restore": "bash scripts/redis-restore.sh",
     "redis:dump": "node scripts/redis-dump.mjs dump",
     "redis:dump-restore": "node scripts/redis-dump.mjs restore",
+    "redis:keep-breaks": "node scripts/redis-dump.mjs keep-breaks",
     "redis:backup-fetch": "node scripts/backup-fetch.mjs",
     "vercel:rollback-drill": "node scripts/rollback-drill.mjs",
     "loop:branch": "node scripts/loop-branch.mjs",

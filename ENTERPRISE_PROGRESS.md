@@ -1561,6 +1561,18 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Two ways a break could end early (iteration 202, 2027-01-01).** From the release audit:
+  - **The stored picks stayed open on a self-hosted server.** `/data` was served without the break check (Vercel's build
+    leaves these files out). It is now checked by the address as `express.static` reads it, so `//data` and `/%64ata`
+    are closed too. With the database away the files still serve as the fallback, except in a browser on a break.
+  - **A restore ended breaks started after the backup.** `npm run redis:keep-breaks` (`scripts/lib/breaks.mjs`) finds
+    running breaks in the old database, a newer dump or the server's log, and sets them again, never shorter.
+    An account missing from the backup has its address kept closed. `redis:dump-restore --replace` does this by itself.
+    BACKUP_AND_RECOVERY.md, VERCEL_ROLLBACK.md and the restore script say when to run it.
+  - Left: a log names only the account's number, so an account opened after the backup, known from a log alone, is
+    counted as `missing` and its address stays open.
+  - Found while testing: `db-redis.integration.test.mjs` flushed the database the other Redis tests were using at the same
+    time, so one of them failed now and then. It now has a database of its own.
 - [x] **What signed-in people see while the database is down (iteration 201, 2027-01-01).** Two faults from the release audit:
   - **A lost connection was reported as a program error** (500, also from `/api/live`). `storeUnavailable` looked for
     node-redis's errors by `name`, which the library never sets; the test used a made-up one. They are now known by

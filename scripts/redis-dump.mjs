@@ -17,6 +17,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { privateHost } from '../server/config.mjs'
+import { applyBreaks, BREAK_KEYS, breaksInLog, breaksInRecords } from './lib/breaks.mjs'
 
 export const FORMAT = 'betpredict-redis-dump'
 
@@ -194,6 +195,25 @@ export function checkRestoreTarget(url, { allowRemote = false } = {}) {
   return `refusing to restore into a remote Redis (${u.hostname}); pass --allow-remote only with a verified backup and the owner's written approval`
 }
 
+/**
+ * Every self-exclusion break running in `client`'s database.
+ * @param {DumpClient} client
+ */
+export async function breaksInRedis(client) {
+  const records = []
+  for (const match of BREAK_KEYS) records.push(...await dumpRedis(client, { match }))
+  return breaksInRecords(records)
+}
+
+/**
+ * The breaks in a file: a dump (its checksum is checked) or a server log.
+ * @param {string} file
+ */
+export async function breaksInFile(file) {
+  const text = await readFile(file, 'utf8')
+  return text.startsWith(`{"format":"${FORMAT}"`) ? breaksInRecords(await readDump(file)) : breaksInLog(text)
+}
+
 /* c8 ignore start -- command-line wrapper; the functions above are tested. */
 /**
  * @param {string[]} argv
@@ -235,10 +255,32 @@ async function main(argv) {
     const records = await readDump(maybeFile)
     const { c } = await connect(envName)
     try {
-      console.log(JSON.stringify(await restoreRedis(c, records, { replace: argv.includes('--replace') })))
+      // Breaks running in the database being written over are kept (iteration 202).
+      const breaks = await breaksInRedis(c)
+      const restored = await restoreRedis(c, records, { replace: argv.includes('--replace') })
+      console.log(JSON.stringify({ ...restored, breaksKept: await applyBreaks(c, breaks) }))
+      console.error('Before people can sign in again, set the breaks started since this backup: npm run redis:keep-breaks (docs/BACKUP_AND_RECOVERY.md)')
+    } finally { await c.quit() }
+  } else if (cmd === 'keep-breaks') {
+    const from = arg(argv, '--from-env')
+    const file = maybeFile && !maybeFile.startsWith('--') ? maybeFile : undefined
+    const envName = arg(argv, '--to-env')
+    if (!envName || Boolean(file) === Boolean(from)) throw new Error('usage: redis-dump.mjs keep-breaks <dump or log file> | --from-env NAME, and --to-env NAME [--allow-remote]')
+    const url = process.env[envName]
+    if (!url) throw new Error(`${envName} is not set`)
+    const refusal = checkRestoreTarget(url, { allowRemote: argv.includes('--allow-remote') })
+    if (refusal) throw new Error(refusal)
+    let breaks
+    if (from) {
+      const { c: old } = await connect(from)
+      try { breaks = await breaksInRedis(old) } finally { await old.quit() }
+    } else breaks = await breaksInFile(/** @type {string} */ (file))
+    const { c } = await connect(envName)
+    try {
+      console.log(JSON.stringify({ found: breaks.accounts.size + breaks.addresses.size, ...await applyBreaks(c, breaks) }))
     } finally { await c.quit() }
   } else {
-    throw new Error('usage: redis-dump.mjs dump [--from-env NAME] [--out DIR] [--match PATTERN] | restore <file> --to-env NAME [--replace] [--allow-remote]')
+    throw new Error('usage: redis-dump.mjs dump [--from-env NAME] [--out DIR] [--match PATTERN] | restore <file> --to-env NAME [--replace] [--allow-remote] | keep-breaks <dump or log file> --to-env NAME')
   }
 }
 
