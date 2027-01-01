@@ -10,7 +10,8 @@
 // Only selections a final score settles: no source BetPredict may use lists cards, corners or when
 // a goal was scored ("2 up"), so such a selection could be neither estimated nor graded.
 import { scoreMatrix, jointProb } from './models/score-matrix.mjs'
-import { selectionKey, slipGroup } from './slip.mjs'
+import { selectionKey } from './slip.mjs'
+import { slipGroup } from './selections.mjs'
 
 /** Games each side must have played this season before its results say much. */
 export const MIN_GAMES = 6

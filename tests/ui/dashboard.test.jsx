@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLayoutEffect } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { TopPicksPanel, QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel, strongestConsensus } from '../../src/components/dashboard.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
@@ -115,7 +115,7 @@ describe('FeaturedAccaPanel', () => {
     expect(panel).toHaveTextContent('Last 31 days: 3 of 120 settled daily accumulators won (2.5%, n = 120)')
     expect(panel).not.toHaveTextContent(/latest winner/i)
     await userEvent.click(within(panel).getByRole('button', { name: /Open in builder/ }))
-    expect(go).toHaveBeenCalledWith('/builder')
+    await waitFor(() => expect(go).toHaveBeenCalledWith('/builder'))
     expect(api.slip.legs).toHaveLength(6)
     expect(api.slip.name).toBe('BetPredict 6-selection')
     await userEvent.click(within(panel).getByRole('button', { name: 'See history' }))
@@ -224,7 +224,8 @@ describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
   it('lists the latest saved (not placed) accumulators and opens one in the builder', async () => {
     const { createDb, memoryKv } = await import('../../scripts/lib/db.mjs')
     const { view } = await import('../../server/accumulators.mjs')
-    const { findSelection, slipSummary } = await import('../../shared/slip.mjs')
+    const { slipSummary } = await import('../../shared/slip.mjs')
+    const { findSelection } = await import('../../shared/selections.mjs')
     const s = accaSlate()
     const legs = ['m0', 'm1', 'm2'].map((m) => findSelection(s, `${D}|football|${m}|Total Goals|Over 2.5`))
     const db = createDb(memoryKv(), { log: { warn: () => {} } })
@@ -257,7 +258,7 @@ describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
   it('shows at most three, and nothing when only placed bets are saved', async () => {
     const { DASH_SAVED } = await import('../../src/components/dashboard.jsx')
     const s = accaSlate()
-    const priced = (await import('../../shared/slip.mjs')).findSelection(s, `${D}|football|m0|Total Goals|Over 2.5`)
+    const priced = (await import('../../shared/selections.mjs')).findSelection(s, `${D}|football|m0|Total Goals|Over 2.5`)
     const leg = { ...priced, odds: null, oddsKind: null } // no price: the line says so
     const entry = (i, placedAt = null) => ({ id: `s${i}`, name: `Acca ${i}`, legs: [leg], stake: null, currency: '', savedAt: '2026-12-04T10:00:00.000Z', placedAt })
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([1, 2, 3, 4, 5].map((i) => entry(i))))
@@ -274,7 +275,7 @@ describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
 
 describe('UI-DASH-03 saved accumulators with grades, and a sign-in prompt when signed out', () => {
   async function setup({ user, available = true, settle = false }) {
-    const { findSelection } = await import('../../shared/slip.mjs')
+    const { findSelection } = await import('../../shared/selections.mjs')
     const s = accaSlate()
     const legs = ['m0', 'm1'].map((m) => findSelection(s, `${D}|football|${m}|Match Result|Home${'abcdef'[+m[1]]} to win`))
     if (settle) {

@@ -401,7 +401,7 @@ every final score up to 20–20, and if no score lets all of them win, the joint
 0. The same check gives a single accumulator with contradictory legs on one match a chance of 0
 and a `contradiction` warning, even where no goal model is available.
 
-**Selections** (`shared/slip.mjs`):
+**Selections** (`shared/selections.mjs`):
 
 - Each prediction on an open match is offered once per market and pick, whichever providers back
   it and however they capitalise it, together with Double Chance (1X, X2, 12) and Draw No Bet.
@@ -634,7 +634,9 @@ Code layout:
 - `server/app.mjs` — the Express API (`server/index.mjs` is the process entry).
 - `server/assistant.mjs` — the grounded OpenRouter assistant behind `/api/assistant`, with a tool loop.
 - `server/slip-tools.mjs` — the assistant's tools (fixtures, match predictions and statistics, search selections, build / edit / calculate the accumulator, stake, saved accumulators), with schema validation of every call.
-- `shared/slip.mjs` — the accumulator builder's selections, odds, returns, grading and rule-based auto-build.
+- `shared/slip.mjs` — a slip's odds, returns, validation and grading.
+- `shared/selections.mjs` — what can go on a slip: a match's selections, search, rule-based auto-build, and the copied text.
+- `shared/wilson.mjs` — the 95% range beside every hit rate, without the rest of `metrics.mjs`.
 - `shared/bet-history.mjs` — the Tracker's reports: periods, highlights, running profit, record by size and category.
 - `src/` — React app: `lib/` (pure derivations), `hooks/` (data + routing), `components/`, `pages/`.
 

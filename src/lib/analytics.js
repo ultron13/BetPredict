@@ -1,5 +1,5 @@
 // Derivations over the stats payload. Sample sizes always travel with percentages.
-import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
+import { wilson95 as wilson, SMALL_SAMPLE } from '../../shared/wilson.mjs'
 import { fmtPct } from './format.js'
 
 /**

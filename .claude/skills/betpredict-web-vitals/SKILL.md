@@ -36,4 +36,6 @@ Record both when they matter.
 `node .claude/skills/betpredict-web-vitals/scripts/main-script.mjs` lists what fills it and which
 exports only on-demand pages use. Move those to a file of their own (a module is never split between
 chunks), or load a part with `lazyParts` (`src/lib/lazyPart.jsx`); its `load` fetches it ahead of need,
-so nothing waits on a tap. Done so far: match details and the Tracker's reports (iteration 150).
+so nothing waits on a tap. Done so far: match details and the Tracker's reports (iteration 150);
+the builder's selections, the provider list, `DaySwitch` and the statistics behind the 95% range (iteration 206).
+In a move, check that no line changed but the imports, and that a tap which now waits for a file says so when it fails.

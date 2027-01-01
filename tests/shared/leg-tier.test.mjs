@@ -1,7 +1,8 @@
 // Iteration 89: a leg only the bookmaker market backs was labelled "Model only".
 import { describe, it, expect } from 'vitest'
 import { legCandidates, legTier, shownTier } from '../../shared/accumulators.mjs'
-import { selectionOptions, sanitizeSlip } from '../../shared/slip.mjs'
+import { sanitizeSlip } from '../../shared/slip.mjs'
+import { selectionOptions } from '../../shared/selections.mjs'
 import { match, tip } from '../fixtures.mjs'
 
 describe('who backs a leg', () => {

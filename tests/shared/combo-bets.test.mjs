@@ -2,7 +2,8 @@
 // multiplied: the bet has one price, the bookmaker's, or none.
 import { describe, it, expect } from 'vitest'
 import { buildCombos, comboSlipLegs } from '../../shared/match-combos.mjs'
-import { gradeSlip, sanitizeSlip, settleSlip, slipSummary, slipText } from '../../shared/slip.mjs'
+import { gradeSlip, sanitizeSlip, settleSlip, slipSummary } from '../../shared/slip.mjs'
+import { slipText } from '../../shared/selections.mjs'
 import { accumulatorHistory } from '../../scripts/lib/stats.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { slate, match } from '../fixtures.mjs'

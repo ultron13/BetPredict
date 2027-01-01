@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { TOOL_DEFS, runTool, selectionView, slipView } from '../../server/slip-tools.mjs'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../../server/assistant.mjs'
-import { findSelection, DOUBLE_CHANCE } from '../../shared/slip.mjs'
+import { DOUBLE_CHANCE } from '../../shared/slip.mjs'
+import { findSelection } from '../../shared/selections.mjs'
 import { tip, match, slate, partial } from '../fixtures.mjs'
 
 const D = '2026-12-04'

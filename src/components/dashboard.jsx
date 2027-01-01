@@ -1,7 +1,7 @@
 // Overview dashboard panels: quick actions, the user's tracked bets, today's featured
 // BetPredict accumulator (with the accumulators' record), and the strongest source agreement.
 // Everything comes from real data; each panel has an empty state.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
 import { NumbersLink } from './NumbersLink.jsx'
@@ -11,7 +11,6 @@ import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import { useAccountAway, useAuth } from '../hooks/useAuth.js'
 import { AuthDialog } from './AccountMenu.jsx'
 import { useTrackedBets } from '../hooks/useTrackedBets.js'
-import { accaToSlipLegs } from '../lib/accaLegs.js'
 import { fmtMoney as money } from '../../shared/slip.mjs'
 import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
 import { TIER_LABEL, gradeAccumulator, oneIn, hasModelOn, probFromLabel, strongestPicks } from '../../shared/accumulators.mjs'
@@ -235,15 +234,30 @@ function AccaRecord({ stats }) {
   return parts.length ? `Last 31 days: ${parts.join('; ')}.` : 'No BetPredict accumulator has settled in the last 31 days.'
 }
 
+/** An accumulator's selections, for the builder: fetched when asked for, not with the main script (iteration 206). */
+const loadAccaLegs = () => import('../lib/accaLegs.js')
+
 /** @param {{ slate: ViewSlate, stats?: AccaRecordStats | null, go: Go }} props */
 export function FeaturedAccaPanel({ slate, stats, go }) {
   const fmtOdds = useFmtOdds()
   const slip = useSlipContext()
+  const [failed, setFailed] = useState(false)
   // A built ticket as the pipeline stored it (ticketEntry, shared/accumulators.mjs); `legacy`
   // marks one from the retired placeholder model.
   const acca = /** @type {(import('../../shared/accumulators.mjs').BuiltTicket & { legacy?: boolean }) | undefined} */ (
     (slate.accumulators || []).find((a) => a.status === 'built'))
   const grade = acca ? gradeAccumulator(acca, slate) : null
+  // Asked for once the page is drawn, so the button answers at once.
+  const canOpen = Boolean(slip && acca)
+  useEffect(() => { if (canOpen) loadAccaLegs().catch(() => {}) }, [canOpen])
+  const openInBuilder = async () => {
+    if (!slip || !acca) return
+    try {
+      const { accaToSlipLegs } = await loadAccaLegs()
+      slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection`)
+      go('/builder')
+    } catch { setFailed(true) }
+  }
   // Same wording as the Accumulators page: a ticket with an unpriced leg shows no chance.
   const unestimated = Boolean(acca && !acca.legacy && acca.unestimatedLegs > 0 && !((acca.combinedProb ?? 0) > 0))
   return (
@@ -272,8 +286,8 @@ export function FeaturedAccaPanel({ slate, stats, go }) {
             </p>
           )}
           {slip && (
-            <button type="button" className="btn" onClick={() => { slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection`); go('/builder') }}>
-              <Calculator {...ICON} /> Open in builder
+            <button type="button" className="btn" onClick={openInBuilder}>
+              <Calculator {...ICON} /> {failed ? 'Could not open. Try again' : 'Open in builder'}
             </button>
           )}
         </>

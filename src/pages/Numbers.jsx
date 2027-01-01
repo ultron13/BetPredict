@@ -12,7 +12,7 @@ import { formatOdds } from '../../shared/odds-format.mjs'
 import { valueAt, evText } from '../../shared/value.mjs'
 import { compoundedMargin } from '../../shared/acca-math.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
-import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
+import { wilson95 as wilson, SMALL_SAMPLE } from '../../shared/wilson.mjs'
 
 /** One made-up bookmaker's prices for Rovers against United. */
 const OUTCOMES = ['Rovers to win', 'Draw', 'United to win']

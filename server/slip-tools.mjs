@@ -10,10 +10,8 @@
  * Anything that names a match or selection is resolved against the real slate; a name
  * or id that is not there is an error and nothing changes.
  */
-import {
-  findSelections, findSelection, selectionOptions, dedupeByOutcome, autoBuild, slipSummary, legOdds, isValidStake,
-  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_TIERS, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET, hasStarted, matchFitsName,
-} from '../shared/slip.mjs'
+import { slipSummary, legOdds, isValidStake, CURRENCIES, MAX_LEGS, matchKey, sanitizeSlip, isAsianHandicap, DRAW_NO_BET } from '../shared/slip.mjs'
+import { findSelections, findSelection, selectionOptions, dedupeByOutcome, autoBuild, MARKET_FILTERS, RISK_TIERS, isHighUncertainty, hasStarted, matchFitsName } from '../shared/selections.mjs'
 import { normName, buildConsensus, sourceKind, probsSourceOf, consensusProbability } from '../shared/predictions.mjs'
 import { probFromLabel } from '../shared/accumulators.mjs'
 import { categories } from './accumulators.mjs'

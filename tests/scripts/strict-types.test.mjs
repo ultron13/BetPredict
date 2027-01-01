@@ -27,7 +27,7 @@ const FLOOR = [
   'server/idempotency.mjs', 'shared/value.mjs', 'server/bot-guard.mjs', 'server/client-errors.mjs', 'shared/self-exclusion.mjs',
   'shared/identity.mjs', 'shared/models/fduk-names.mjs', 'shared/metrics.mjs', 'shared/calibration.mjs',
   'shared/forecasts.mjs', 'shared/aggregate.mjs', 'shared/legPack.mjs', 'shared/predictions.mjs',
-  'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/compare.mjs',
+  'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/selections.mjs', 'shared/wilson.mjs', 'shared/compare.mjs',
   'shared/mixed.mjs', 'scripts/demo.mjs', 'scripts/lib/demo-data.mjs',
   'server/problem.mjs', 'server/security-headers.mjs', 'server/mfa.mjs', 'server/rate-store.mjs',
   'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs',
@@ -47,7 +47,7 @@ const FLOOR = [
   // iterations 31 and 32: the frontend helpers and the React hooks
   'src/lib/accaLegs.js', 'src/lib/accumulators.js', 'src/lib/admin.js', 'src/lib/analytics.js',
   'src/lib/api.js', 'src/lib/assistant.js', 'src/lib/assistantStatus.js', 'src/lib/assistantFocus.js', 'src/lib/auth.js', 'src/lib/clientErrors.js',
-  'src/lib/catalog.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/calendar.js', 'src/lib/format.js', 'src/lib/http.js',
+  'src/lib/catalog.js', 'src/lib/providers.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/calendar.js', 'src/lib/format.js', 'src/lib/http.js',
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',
   'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusAfter.js', 'src/hooks/useFocusAnswer.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
@@ -61,7 +61,7 @@ const FLOOR = [
   'src/components/StaleSlateNotice.jsx', 'src/components/SyncNotice.jsx', 'src/components/TicketsPosted.jsx',
   'src/components/rg.jsx', 'src/components/scores.jsx', 'src/components/ui.jsx', 'src/components/value.jsx',
   // The match list (iteration 38).
-  'src/components/MatchRow.jsx', 'src/components/filters.jsx', 'src/components/predictions.jsx',
+  'src/components/MatchRow.jsx', 'src/components/filters.jsx', 'src/components/DaySwitch.jsx', 'src/components/predictions.jsx',
   // The account and assistant components (iteration 39).
   'src/components/AccountDialogs.jsx', 'src/components/AccountMenu.jsx', 'src/components/AssistantPanel.jsx',
   'src/components/ConversationHistory.jsx',

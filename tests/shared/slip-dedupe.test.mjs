@@ -1,7 +1,7 @@
 // Live 2026-12-13: the builder offered "Match Result: Norwich to win" and "Match Result:
 // Norwich City to win" for Lincoln v Norwich, the same pick spelt two ways by two sources.
 import { describe, it, expect } from 'vitest'
-import { dedupeByOutcome } from '../../shared/slip.mjs'
+import { dedupeByOutcome } from '../../shared/selections.mjs'
 import { partial } from '../fixtures.mjs'
 
 /** @type {(pick: string, backers: string[], extra?: object) => import('../../shared/slip.mjs').Selection} */

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { render, screen, act } from '@testing-library/react'
 import { OddsDisplay } from '../../src/components/predictions.jsx'
 import { setOddsFormat, ODDS_KEY } from '../../src/hooks/useOddsFormat.js'
-import { slipText } from '../../shared/slip.mjs'
+import { slipText } from '../../shared/selections.mjs'
 import { formatOdds } from '../../shared/odds-format.mjs'
 
 afterEach(() => { vi.restoreAllMocks(); act(() => setOddsFormat('decimal')); window.localStorage.clear() })

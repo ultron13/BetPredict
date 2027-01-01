@@ -1,7 +1,7 @@
 // B10: the source registry (TEST.md ING-01).
 import { describe, it, expect } from 'vitest'
 import { SOURCES, SOURCE_IDS, ROBOTS_CHECKED, RESTRICTED_SOURCE_IDS, sourceById, sourceGate, sourceHost, termsPolicy, permittedSources } from '../../shared/sources.mjs'
-import { PROVIDERS } from '../../src/lib/catalog.js'
+import { PROVIDERS } from '../../src/lib/providers.js'
 import { SPORTS } from '../../scripts/lib/providers.mjs'
 
 describe('source registry', () => {

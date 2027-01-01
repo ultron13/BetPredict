@@ -12,7 +12,8 @@ import { BreakdownTable, ProfitLine, RecordFigures, historyText } from '../compo
 import { fetchJson } from '../lib/api.js'
 import { fmtDateShort, fmtInt } from '../lib/format.js'
 import { SMALL_SAMPLE, ciPct, pctRange, ratePct } from '../lib/analytics.js'
-import { PROVIDERS, sportMeta } from '../lib/catalog.js'
+import { sportMeta } from '../lib/catalog.js'
+import { PROVIDERS } from '../lib/providers.js'
 
 export const RECORD_PATH = '/source-record'
 const TOP_LEAGUES = 10

@@ -11,7 +11,7 @@ import { sourceById, sourceGate } from '../../shared/sources.mjs'
 import { SOURCES as SLATE_SOURCES, mergeFootballExtras, buildSportMatches } from '../../scripts/lib/slate.mjs'
 import { tipsFromProvider, SPORTS } from '../../scripts/lib/providers.mjs'
 import { sourceKind } from '../../shared/predictions.mjs'
-import { PROVIDERS } from '../../src/lib/catalog.js'
+import { PROVIDERS } from '../../src/lib/providers.js'
 import { stubNetwork } from './net.mjs'
 
 const PAGE = readFileSync(new URL('./fixtures/statarea-predictions.html', import.meta.url), 'utf8')

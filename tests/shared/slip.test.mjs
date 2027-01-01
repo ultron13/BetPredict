@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import {
-  selectionOptions, findSelection, findSelections, slipSummary, legOdds, gradeSlipLeg, gradeSlip, slipStatus, autoBuild,
-  slipText, sanitizeSlip, selectionKey, slipGroup, isValidOdds, isValidStake, rankSelections, isResultLeg,
-  DOUBLE_CHANCE, MAX_LEGS, RISK_TIERS, DRAW_NO_BET, csPick, parseHandicap, legFactor, settleSlip, legSpec, MARKET_FILTERS,
-  parseDecimal, matchFitsName, teamFits,
-} from '../../shared/slip.mjs'
+import { slipSummary, legOdds, gradeSlipLeg, gradeSlip, slipStatus, sanitizeSlip, selectionKey, isValidOdds, isValidStake, DOUBLE_CHANCE, MAX_LEGS, DRAW_NO_BET, csPick, parseHandicap, legFactor, settleSlip, legSpec, parseDecimal } from '../../shared/slip.mjs'
+import { selectionOptions, findSelection, findSelections, autoBuild, slipText, slipGroup, rankSelections, isResultLeg, RISK_TIERS, MARKET_FILTERS, matchFitsName, teamFits } from '../../shared/selections.mjs'
 import { scoreMatrix, marketOutcome } from '../../shared/models/score-matrix.mjs'
 import { tip, match, slate, partial } from '../fixtures.mjs'
 
@@ -525,7 +521,8 @@ describe('CALC: the TEST.md §3.2 vectors, exactly', () => {
     expect(Math.round(2.35 * 10 * 100) / 100).toBe(23.5) // what the rounded product would have given
   })
   it('CALC-08 copied text: R2,700.00-style money and the independence note', async () => {
-    const { fmtMoney, INDEPENDENCE_NOTE } = await import('../../shared/slip.mjs')
+    const { fmtMoney } = await import('../../shared/slip.mjs')
+    const { INDEPENDENCE_NOTE } = await import('../../shared/selections.mjs')
     const text = slipText({ legs: [L('a', 1.5), L('b', 2), L('c', 1.8)], stake: 500 }, { currency: 'R' })
     expect(text).toContain('combined odds 5.40')
     expect(text).toContain('Stake R500.00 → potential return R2,700.00')
@@ -538,7 +535,7 @@ describe('CALC: the TEST.md §3.2 vectors, exactly', () => {
 
 describe('unsourcedLegs (2026-12-14)', () => {
   it('lists unsettled legs whose match was checked and has no result source, also by a former id', async () => {
-    const { unsourcedLegs } = await import('../../shared/slip.mjs')
+    const { unsourcedLegs } = await import('../../shared/selections.mjs')
     const m = (id, rs, extra = {}) => ({ id, home: id, away: 'X', ...(rs === undefined ? {} : { resultSource: rs }), ...extra })
     const s = { slateDate: '2026-12-14', sports: [{ key: 'football', matches: [m('a', { provider: null }), m('b', { provider: 'Statarea' }), m('c', undefined), m('d', { provider: null }, { result: { status: 'won' } }), m('e', { provider: null }, { formerIds: ['old-e'] })] }] }
     const leg = (matchId) => ({ date: '2026-12-14', sport: 'football', matchId })
@@ -571,7 +568,7 @@ describe('matchFitsName / teamFits', () => {
 // Live 2026-12-15: Anderlecht v Charleroi (13 Dec, kick-off "TBC") was still offered by the
 // builder two days later: a match with no kick-off time never counted as started.
 describe('hasStarted for a match with no kick-off time', async () => {
-  const { hasStarted } = await import('../../shared/slip.mjs')
+  const { hasStarted } = await import('../../shared/selections.mjs')
   const tbc = { id: 'anderlecht-vs-charleroi', kickoff: 'TBD' }
   it('is open on its own day and closed once that day is over in Johannesburg', () => {
     expect(hasStarted(tbc, new Date('2026-12-13T20:00:00Z'), '2026-12-13')).toBe(false) // 22:00 there

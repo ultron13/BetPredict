@@ -4,7 +4,7 @@ import {
   buildConsensus, sourceKind, isResultMarket, normName, questionTip,
 } from '../../shared/predictions.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
-import { selectionOptions } from '../../shared/slip.mjs'
+import { selectionOptions } from '../../shared/selections.mjs'
 
 describe('sourceKind / helpers', () => {
   it('classifies sources and never treats the market as an expert', () => {

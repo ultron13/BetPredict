@@ -127,7 +127,8 @@ describe('I-05 a fixture whose id changed between runs stays one row', () => {
   })
 
   it('IMP-05-9 a saved slip leg keyed by the old id still finds its match', async () => {
-    const { gradeSlip, findSelection } = await import('../../shared/slip.mjs')
+    const { gradeSlip } = await import('../../shared/slip.mjs')
+    const { findSelection } = await import('../../shared/selections.mjs')
     const s = slate(D, [{ key: 'football', name: 'Football', matches: [be({ formerIds: ['venezia-vs-sassuolo'], result: { status: 'won', score: '2-1', home: 2, away: 1 } })] }])
     const leg = { date: D, sport: 'football', matchId: 'venezia-vs-sassuolo', market: 'Match Result', pick: 'Venezia to win', odds: 2 }
     const { grades } = gradeSlip({ legs: [leg] }, new Map([[D, s]]))

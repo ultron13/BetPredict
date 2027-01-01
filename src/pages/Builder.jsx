@@ -11,10 +11,8 @@ import { MAX_COMPARE } from '../../shared/compare.mjs'
 import { SearchBar, Select } from '../components/filters.jsx'
 import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
-import {
-  selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_ODDS, MAX_STAKE, MAX_TOTAL_ODDS, MIN_ODDS, MARKET_FILTERS, parseDecimal,
-  isHighUncertainty, isAsianHandicap, DRAW_NO_BET, unsourcedLegs, hasStarted,
-} from '../../shared/slip.mjs'
+import { slipSummary, gradeSlip, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_ODDS, MAX_STAKE, MAX_TOTAL_ODDS, MIN_ODDS, parseDecimal, isAsianHandicap, DRAW_NO_BET } from '../../shared/slip.mjs'
+import { selectionOptions, dedupeByOutcome, slipText, MARKET_FILTERS, isHighUncertainty, unsourcedLegs, hasStarted } from '../../shared/selections.mjs'
 import { compoundedMargin } from '../../shared/acca-math.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'

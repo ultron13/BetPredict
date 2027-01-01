@@ -1,6 +1,7 @@
 // A published accumulator's legs as builder selections. Its own module so the Accumulators
 // page can load on demand while the dashboard still uses this (I-09).
-import { findSelection, selectionKey } from '../../shared/slip.mjs'
+import { selectionKey } from '../../shared/slip.mjs'
+import { findSelection } from '../../shared/selections.mjs'
 
 /**
  * The accumulator's legs as slip selections (with their slate prices). A mixed ticket's leg

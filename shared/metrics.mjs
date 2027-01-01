@@ -15,8 +15,9 @@
 // beta (modified Lentz), the series / continued fraction for the incomplete gamma, and
 // Acklam's normal quantile refined by one Halley step.
 
-/** Rates from fewer graded picks than this are flagged as a small sample everywhere. */
-export const SMALL_SAMPLE = 20
+import { SMALL_SAMPLE, checkCounts, wilson95 } from './wilson.mjs'
+
+export { SMALL_SAMPLE }
 
 /**
  * The longest run without a win, and the run now, over results in order (iteration 193). A quarter line's
@@ -49,11 +50,6 @@ function checkForecast(probs, outcome) {
   }
   if (Math.abs(s - 1) > TOL) throw new RangeError(`forecast sums to ${s}, not 1`)
   if (!Number.isInteger(outcome) || outcome < 0 || outcome >= probs.length) throw new RangeError(`bad outcome index: ${outcome}`)
-}
-
-/** @param {number} k @param {number} n */
-function checkCounts(k, n) {
-  if (!Number.isInteger(k) || !Number.isInteger(n) || k < 0 || n < 0 || k > n) throw new RangeError(`impossible count ${k} of ${n}`)
 }
 
 // ---------------------------------------------------------------------------
@@ -264,15 +260,7 @@ const zFor = (level) => normInv(1 - (1 - level) / 2)
  * @returns {[number, number] | null}
  */
 export function wilson(k, n, { level = 0.95 } = {}) {
-  checkCounts(k, n)
-  if (n === 0) return null
-  const z = zFor(level)
-  const p = k / n
-  const z2 = z * z
-  const den = 1 + z2 / n
-  const centre = (p + z2 / (2 * n)) / den
-  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / den
-  return [Math.max(0, centre - half), Math.min(1, centre + half)]
+  return wilson95(k, n, zFor(level))
 }
 
 /**

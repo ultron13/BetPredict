@@ -1561,6 +1561,14 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Main script trimmed: 118.4 to 114.7 kB gzipped (iteration 206, 2027-01-01).** About 3.8 kB of its 118.5 kB budget is free again.
+  - `shared/selections.mjs`: the builder's options, search, auto-build and copied text left `slip.mjs` (1.8 kB). The one use in the main
+    script, "Open in builder" on the Overview, fetches them once the page is drawn; if that fails the button says so and can be tried again.
+  - `shared/wilson.mjs`: the 95% range needs one number, which the browser worked out with the normal quantile and the gamma function
+    (1.0 kB). A test holds it equal to the computed one. `src/lib/providers.js` and `DaySwitch.jsx` are files of their own (0.9 kB).
+  - Nothing else changed: every line of the old `slip.mjs` but its imports is in one of the two files.
+  - Next candidates: the grading of saved bets (about 5 kB, only for people who have some; it needs a kept place on the Overview so
+    nothing jumps), and the Overview and Predictions pages apart from each other.
 - [x] **A time limit on every database command (iteration 205, 2027-01-01).** Measured with a frozen Redis (`SIGSTOP`): a request
   waited for good. `store.mjs` `withCommandLimit` wraps the shared client, so every command, transaction and scan has 10 s; the
   greeting after a connect (SELECT, AUTH), which node-redis does not limit, has the same. When a limit passes, the connection is closed
@@ -1581,7 +1589,7 @@ running fully in production. Not out of scope; not to be started early.
     signed in is now asked for 6 seconds at most, then it is a 503 (or, for `/data`, the public file). `LOADING` is a 503 too.
   - **Offline visitors without an account were told "your account could not be reached"** (201). The wording now fits both.
   - Left: an odd word before "to win" in full ("Arsenal Trophy to win") still reads as part of the name; no stored pick has one.
-    The main script is within a few bytes of its budget. (Fixed in 205:) a hung Redis still holds requests that need no account (`/api/slate`), as it did before: `store.mjs` has no time limit on a
+    (Trimmed in 206:) the main script is within a few bytes of its budget. (Fixed in 205:) a hung Redis still holds requests that need no account (`/api/slate`), as it did before: `store.mjs` has no time limit on a
     command. And a monthly limit set while signed out is hidden when the account check fails, since it may not be this person's.
 - [x] **The last two findings of the release audit (iteration 203, 2027-01-01).**
   - **An impossible football score was accepted** (200-0): one limit, 999, served every sport. Each now has its own

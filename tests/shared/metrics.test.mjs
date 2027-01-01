@@ -7,6 +7,7 @@ import {
   wilson, jeffreys, clopperPearson, binomTestOneSided, betaShrink, benjaminiHochberg,
   dieboldMariano, sampleSizeOneProportion, normCdf, normInv, betaInc, betaInv, tCdf,
 } from '../../shared/metrics.mjs'
+import { Z95, wilson95 } from '../../shared/wilson.mjs'
 
 const P = [0.5, 0.3, 0.2]
 const H = 0
@@ -92,6 +93,10 @@ describe('Diebold–Mariano with the Harvey–Leybourne–Newbold correction (AL
 
 describe('binomial intervals and tests, 30 of 50 at 95 % (ALG-CI-01..04)', () => {
   const close4 = ([lo, hi], [a, b]) => { expect(lo).toBeCloseTo(a, 4); expect(hi).toBeCloseTo(b, 4) }
+  it('the 95% figure the browser carries is the computed one, to the last digit (iteration 206)', () => {
+    expect(Z95).toBe(normInv(1 - (1 - 0.95) / 2))
+    for (const [k, n] of [[0, 1], [30, 50], [279, 517]]) expect(wilson95(k, n)).toEqual(wilson(k, n))
+  })
   it('ALG-CI-01 Wilson [0.4618, 0.7239]', () => close4(wilson(30, 50), [0.4618, 0.7239]))
   it('ALG-CI-02 Clopper–Pearson [0.4518, 0.7359]', () => close4(clopperPearson(30, 50), [0.4518, 0.7359]))
   it('ALG-CI-03 Jeffreys [0.4617, 0.7270]', () => close4(jeffreys(30, 50), [0.4617, 0.727]))

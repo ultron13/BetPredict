@@ -3,7 +3,7 @@
 // page can load on demand (I-09).
 import { CircleCheck, CircleAlert, CircleX, CircleDashed, CircleMinus, CirclePause } from 'lucide-react'
 import { ICON } from './ui.jsx'
-import { PROVIDERS } from '../lib/catalog.js'
+import { PROVIDERS } from '../lib/providers.js'
 import { fmtDateShort } from '../lib/format.js'
 
 /** @type {Record<string, { Icon: import('lucide-react').LucideIcon, label: string }>} */

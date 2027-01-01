@@ -1,6 +1,7 @@
 import { Panel, ExternalAnchor, ICON, TableScroll } from '../components/ui.jsx'
 import { KindTag } from '../components/predictions.jsx'
-import { PROVIDERS, sportMeta } from '../lib/catalog.js'
+import { sportMeta } from '../lib/catalog.js'
+import { PROVIDERS } from '../lib/providers.js'
 import { fmtDateShort, fmtDateTime, fmtAgo, fmtInt } from '../lib/format.js'
 import { SMALL_SAMPLE, ciText, nText, pricedText, rateValue, sumRates, windowText } from '../lib/analytics.js'
 import { DATA_SOURCES } from '../../shared/sources.mjs'

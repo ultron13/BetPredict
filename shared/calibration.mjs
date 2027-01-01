@@ -4,7 +4,7 @@
 // Binary forecasts are pairs (p, y) with y ∈ {0, 1}; a 1X2 forecast becomes three one-vs-rest
 // pairs. Recalibration is fitted walk-forward only: a forecast is mapped with parameters fitted
 // on forecasts whose result was known strictly before it (no leakage).
-import { wilson } from './metrics.mjs'
+import { wilson95 as wilson } from './wilson.mjs'
 
 const EPS = 1e-6
 /** @param {number} p */

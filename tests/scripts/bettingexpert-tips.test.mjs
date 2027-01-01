@@ -8,7 +8,7 @@ import { parseTipCounts, parseTipRecords, marketOf, periodOf, tipsFromPage, scra
 import { gradeTip, settleTip } from '../../shared/predictions.mjs'
 import { sourceById } from '../../shared/sources.mjs'
 import { SOURCES as SLATE_SOURCES, buildSportMatches } from '../../scripts/lib/slate.mjs'
-import { PROVIDERS } from '../../src/lib/catalog.js'
+import { PROVIDERS } from '../../src/lib/providers.js'
 import { validateEntries } from '../../scripts/lib/feed-validation.mjs'
 
 afterEach(() => { vi.restoreAllMocks() })
