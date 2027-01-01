@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import {
-  LifeBuoy, LayoutDashboard, Percent, Scale, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
+  LifeBuoy, LayoutDashboard, Percent, Scale, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck, Pencil,
 } from 'lucide-react'
 import { useRouter } from './hooks/useRouter.js'
 import { LEGAL_PUBLISHED } from '../shared/pages.mjs'
@@ -30,6 +30,7 @@ const Analytics = lazyPage(() => import('./pages/Analytics.jsx'))
 const MissingSlate = lazyPage(() => import('./components/MissingSlate.jsx'))
 const Legal = lazyPage(() => import('./pages/Legal.jsx'))
 const HowWeGrade = lazyPage(() => import('./pages/HowWeGrade.jsx'))
+const Calls = lazyPage(() => import('./pages/Calls.jsx'))
 const Numbers = lazyPage(() => import('./pages/Numbers.jsx'))
 const Sources = lazyPage(() => import('./pages/Sources.jsx'))
 const SourceRecord = lazyPage(() => import('./pages/SourceRecord.jsx'))
@@ -97,6 +98,7 @@ export const ROUTES = [
   { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record", group: 'Track record', slateLater: true },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes", group: 'Track record' },
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },
+  { path: '/calls', label: 'Your own calls', Icon: Pencil, Page: Calls, description: 'The chances you gave before kick-off, and how close they were', noSlate: true, group: 'Track record' },
   { path: '/how-we-grade', label: 'How we grade', Icon: Scale, Page: HowWeGrade, description: 'When picks are published, where results come from and how each pick is marked', noSlate: true, group: 'Track record' },
   { path: '/numbers', label: 'What the numbers mean', Icon: Percent, Page: Numbers, description: 'Chance, margin, value, closing prices and small samples, with worked examples', noSlate: true, group: 'Track record' },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each source of predictions, its status and what it contributed", group: 'Track record' },

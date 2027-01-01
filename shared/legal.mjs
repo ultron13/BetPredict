@@ -63,6 +63,7 @@ export const BROWSER_ITEMS = [
   { name: 'betpredict.data', kind: 'storage', when: 'You choose how much data to use', why: 'Remembers your choice', until: 'You clear it' },
   { name: 'betpredict.odds', kind: 'storage', when: 'You choose an odds format', why: 'Remembers your choice', until: 'You clear it' },
   { name: 'betpredict.teams', kind: 'storage', when: 'You follow a team or a competition', why: 'Remembers the teams and competitions you follow. They stay in this browser, unless you ask for notices about them on this device when the site is closed', until: 'You clear it' },
+  { name: 'betpredict.calls', kind: 'storage', when: 'You give your own chances for a match', why: 'Keeps your calls and how they turned out. They are never sent to us', until: 'You delete them, or clear it' },
   { name: 'betpredict.notices', kind: 'storage', when: 'You turn a notice on or off', why: 'Remembers which notices you asked for, which you have seen, and which account gets them on this device', until: 'You clear it' },
   { name: 'betpredict.limit', kind: 'storage', when: 'You set a monthly limit in the bet tracker while signed out', why: 'Remembers your limit and when you last looked at it', until: 'You remove the limit, or clear it' },
   { name: 'betpredict.break', kind: 'storage', when: 'You start a break from BetPredict', why: 'Keeps your break in force when there is no connection', until: 'Your next visit after the break ends' },

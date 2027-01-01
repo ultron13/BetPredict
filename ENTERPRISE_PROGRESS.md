@@ -146,6 +146,7 @@ use (3.1); production's Redis keeps nothing across a restart, breaks included (3
 
 | Item | From |
 |---|---|
+| Your own calls stay in one browser: clearing it loses them, another device does not show them, and a result is missed when the page is not opened within 31 days. Keeping them in the account needs a per-user record (`deleteUser`, "Download my data", the privacy notice) | iteration 207 |
 | `/api/posted` reads the whole permanent list of fingerprints for each fresh answer: about 8 a day, near 1.4 MB a year (read, not measured). Look one up by its hash, and read only the last 31 days for the list, before it reaches a year | iteration 198 |
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
@@ -1561,6 +1562,17 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Your own calls (iteration 207, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 10; the owner chose it).**
+  - On an opened match, *Give your own chances* takes a whole percentage for each result; one may be left empty. Changeable until
+    kick-off, checked again on saving. Not offered without an exact start, nor in ice hockey and handball, whose final scores may
+    include overtime and hide a draw.
+  - `/calls` settles them from the day's match list (up to 31 days back; looked up again for two days in case a score is corrected) and
+    shows how often the most likely result happened, the average miss (Brier, 0 to 2) beside the market's and the model's chances at
+    the time of the call on the same matches, and how often each range of chance came about. Small samples are marked.
+  - Practice only (data rules): no points, streaks, ranking, prizes or link to a bet; it says being closer than the market does not
+    mean a bet would pay. Closed during a break, like every page.
+  - Kept in the browser (`betpredict.calls`, the newest 500, in the cookie page's list), so the server holds nothing new about anyone.
+  - Main script 114.9 kB gzipped (+0.2). Tests: `tests/shared/calls.test.mjs`, `tests/ui/calls.test.jsx`, one browser journey.
 - [x] **Main script trimmed: 118.4 to 114.7 kB gzipped (iteration 206, 2027-01-01).** About 3.8 kB of its 118.5 kB budget is free again.
   - `shared/selections.mjs`: the builder's options, search, auto-build and copied text left `slip.mjs` (1.8 kB). The one use in the main
     script, "Open in builder" on the Overview, fetches them once the page is drawn; if that fails the button says so and can be tried again.

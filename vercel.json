@@ -26,7 +26,7 @@
       "destination": "/api?__path=:path*"
     },
     {
-      "source": "/(predictions|sports|insights|accumulators|builder|tracker|results|analytics|how-we-grade|numbers|sources|source-record|health|admin|responsible-gambling)",
+      "source": "/(predictions|sports|insights|accumulators|builder|tracker|results|analytics|calls|how-we-grade|numbers|sources|source-record|health|admin|responsible-gambling)",
       "destination": "/index.html"
     },
     {

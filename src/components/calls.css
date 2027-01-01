@@ -1,0 +1,10 @@
+/* Your own calls (iteration 207): the box on an opened match, and the page. */
+.your-call { padding: 12px 0; }
+.your-call > p { margin: 6px 0 0; }
+.call-field { display: inline-flex; align-items: center; gap: 6px; }
+.your-call .call-field input { width: 4.5em; min-height: 32px; }
+.call-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 520px) {
+  .your-call .call-field { flex-basis: 100%; }
+  .your-call .call-field label { flex: 1; }
+}

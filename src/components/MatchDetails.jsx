@@ -16,6 +16,7 @@ import { SourceBadge, KindTag, GradeBadge, ProbabilityBar, OddsDisplay, outcomeN
 import { TipEv, ModelProvenance, MarketValue, MarketMove } from './value.jsx'
 import { MatchStats } from './MatchStats.jsx'
 import { TipSeen } from './TipSeen.jsx'
+import { YourCall } from './YourCall.jsx'
 import './cards.css'
 
 /**
@@ -273,6 +274,7 @@ export function PredictionBreakdown({ match }) {
   return (
     <div className="breakdown">
       <SignalComparison match={match} started={started} />
+      <YourCall key={match.id} match={match} started={started} model={modelProbs(match)} />
       {rows.length === 0 ? <p className="muted breakdown-empty">No source has a prediction for this match.</p> : (
       <TableScroll className="table-scroll">
         <table className="data-table breakdown-table cards-table">
