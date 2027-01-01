@@ -6,6 +6,7 @@ import Tracker, { legCounts, sortBets, historyCsv } from '../../src/pages/Tracke
 import Builder from '../../src/pages/Builder.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
+import { slateToday } from '../../src/lib/format.js'
 import { slate, match, tip, partial } from '../fixtures.mjs'
 import { slateCtx } from './contexts.js'
 
@@ -303,6 +304,30 @@ describe('Bet tracker', () => {
 
     show([bets[4]]) // nothing settled
     expect(screen.queryByRole('region', { name: 'Expected and actual' })).toBeNull()
+  })
+
+  it('shows open bets that share a match, as a fact and no advice (iteration 196)', async () => {
+    const day = slateToday()
+    const on = (/** @type {string} */ id, pick = `${id} to win`) => ({ ...leg(id, id, 'Visitors', 2), date: day, pick })
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      ...['Mon', 'Tue', 'Wed', 'Thu'].map((n) => saved(n, n, [on('Ants'), on('Bees')], { stake: 50, placedAt: new Date().toISOString() })),
+      saved('fri', 'Fri', [on('Ants', 'Draw'), on('Cats'), on('Dogs')], { stake: null }),
+      saved('sat', 'Sat', [on('Cats'), on('Dogs')], { stake: 10 }),
+    ]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const box = screen.getByRole('region', { name: 'Open bets that share a match' })
+    expect(box).toHaveTextContent('In 5 of your 6 open bets. R200.00 staked on those bets; 1 has no stake recorded. Some of them cannot win together.')
+    expect(box).toHaveTextContent('Match Result: Ants to win (Mon, Tue, Wed and 1 more)')
+    expect(box).toHaveTextContent('Match Result: Draw (Fri)')
+    expect(box).not.toHaveTextContent(/cash|hedge|cover/i)
+    expect(box).not.toHaveTextContent('Dogs v Visitors')
+    await userEvent.click(within(box).getByRole('button', { name: 'Show all 4 matches' }))
+    expect(box).toHaveTextContent('Dogs v Visitors')
+    // A shorter period hides older bets from the totals, not from this.
+    await userEvent.click(screen.getByRole('button', { name: '7 days' }))
+    expect(box).toHaveTextContent('In 5 of your 6 open bets.')
+    expect(box).toHaveTextContent('Every open bet is counted here, whenever it was placed.')
   })
 
   it('sorts tracked bets by column, announcing the order', async () => {

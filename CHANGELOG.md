@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
+- The bet tracker points out open bets that share a match, with what is staked on them: they are not separate chances.
 - You can check that we never edit our accumulators after posting them: *How we grade* lists a fingerprint of each posted set, with its file to download and a check for a file you kept.
 - Each visit downloads less: mixed accumulators, over half of a day's data, arrive only when you open them. *Data use* in the menu can also turn off web fonts, automatic refresh and saving for offline use; it follows your browser's data-saving setting until you choose.
 - Each source's record and each accumulator size show the longest losing run and how many have lost in a row now.

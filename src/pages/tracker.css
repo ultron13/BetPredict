@@ -27,3 +27,8 @@
 .spend-limit progress { width: min(100%, 360px); accent-color: var(--ink-2); }
 .spend-limit-ask { display: grid; gap: 8px; }
 .spend-limit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.open-matches { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.open-matches p { margin: 2px 0; }
+.open-matches ul { margin: 0; padding-left: 20px; }
+.open-matches li { overflow-wrap: anywhere; }

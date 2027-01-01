@@ -1,7 +1,7 @@
 // B5: comparing accumulators (TEST.md ACC-CMP-01, ACC-CMP-02). Every expected number is
 // worked by hand in the comments.
 import { describe, it, expect } from 'vitest'
-import { compareSlips, pairStats, unionLegs } from '../../shared/compare.mjs'
+import { compareSlips, openMatches, pairStats, unionLegs } from '../../shared/compare.mjs'
 
 const D = '2026-12-05'
 const leg = (matchId, pick, prob, over = {}) => ({
@@ -87,5 +87,35 @@ describe('compareSlips', () => {
     expect(() => compareSlips([{ legs: [] }])).toThrow(RangeError)
     expect(() => compareSlips(Array(4).fill({ legs: [] }))).toThrow(RangeError)
     expect(() => compareSlips(null)).toThrow(RangeError)
+  })
+})
+
+describe('openMatches (iteration 196)', () => {
+  const bet = (/** @type {string} */ name, /** @type {Array<typeof x>} */ legs, over = {}) => ({ id: name, name, status: 'pending', stake: /** @type {number | null} */ (50), currency: 'R', legs, grades: legs.map(() => 'pending'), ...over })
+
+  it('lists each undecided match that several open bets hold, with their stakes and picks', () => {
+    const r = openMatches([bet('A', [x, y]), bet('B', [x, z], { stake: 0.1 }), bet('C', [xDraw], { stake: 0.2 }), bet('D', [y, w]), bet('E', [x], { status: 'lost' }), bet('F', [x], { status: 'cashed' })])
+    expect(r.open).toBe(4)
+    expect(r.matches.map((m) => [m.home, m.bets])).toEqual([['xH', 3], ['yH', 2]])
+    expect(r.matches[0]).toMatchObject({
+      stakes: [{ currency: 'R', amount: 50.3 }], noStake: 0, clash: true,
+      picks: [{ pick: 'xH to win', bets: ['A', 'B'] }, { pick: 'Draw', bets: ['C'] }],
+    })
+    expect(r.matches[1]?.clash).toBe(false)
+  })
+
+  it('leaves out a match already decided, one from days ago, and one that a single bet holds twice', () => {
+    expect(openMatches([bet('A', [x, y], { grades: ['won', 'pending'] }), bet('B', [x, z], { grades: ['won', 'pending'] })]).matches).toEqual([])
+    expect(openMatches([bet('A', [x]), bet('B', [x])], { since: '2026-12-06' }).matches).toEqual([])
+    expect(openMatches([bet('A', [x]), bet('B', [x])], { since: D }).matches).toHaveLength(1)
+    expect(openMatches([bet('A', [x, xDraw])]).matches).toEqual([])
+    expect(openMatches([bet('A', [x], { grades: ['postponed'] }), bet('B', [x])]).matches).toHaveLength(1)
+  })
+
+  it('keeps currencies apart, counts bets without a stake, and sees a clash in saved bets that carry no key', () => {
+    const bare = (/** @type {typeof x} */ l) => ({ ...l, key: undefined })
+    const [m] = openMatches([bet('A', [x]), bet('B', [x], { currency: '£' }), bet('C', [x], { stake: null })]).matches
+    expect(m).toMatchObject({ bets: 3, noStake: 1, stakes: [{ currency: 'R', amount: 50 }, { currency: '£', amount: 50 }], clash: false })
+    expect(openMatches([bet('A', [bare(x)]), bet('B', [bare(xDraw)])]).matches[0]?.clash).toBe(true)
   })
 })

@@ -13,7 +13,8 @@
 // positive when they tend to win together (shared selections), negative when one winning
 // makes the other less likely (contradicting selections give P(A ∧ B) = 0). Nothing is
 // computed that the inputs cannot support: a missing chance stays null.
-import { slipSummary, matchKey } from './slip.mjs'
+import { slipSummary, matchKey, selectionKey } from './slip.mjs'
+import { toCents, fromCents } from './money.mjs'
 
 export const MAX_COMPARE = 3
 
@@ -135,4 +136,54 @@ export function compareSlips(slips) {
     warnings.push({ code: 'contradiction', text: `${items[p.a].name} and ${items[p.b].name} back results that cannot both happen, so at most one of them can win.` })
   }
   return { items, shared, pairs, all: all == null ? null : r4(all), warnings }
+}
+
+/**
+ * The matches still to be decided that more than one open bet depends on, most bets first, then the earliest
+ * (iteration 196). `stakes`: what was staked on those bets, per currency, as a stake is on the whole bet and not
+ * on one match; `noStake`: bets without one; `clash`: two of them back results that cannot both happen.
+ * @template {{ id?: string, name?: string, status: string, stake?: number | null, currency?: string | null, legs: SlipLeg[], grades: string[] }} B
+ * @param {B[]} bets tracked bets, graded
+ * @param {{ since?: string }} [opts] `since`: matches of days before it are left out, as some never get a result
+ */
+export function openMatches(bets, { since = '' } = {}) {
+  const open = bets.filter((b) => b.status === 'pending')
+  /** @type {Map<string, Map<B, SlipLeg[]>>} */
+  const byMatch = new Map()
+  for (const b of open) {
+    b.legs.forEach((l, i) => {
+      if ((b.grades[i] !== 'pending' && b.grades[i] !== 'postponed') || String(l.date ?? '') < since) return
+      const on = byMatch.get(matchKey(l)) ?? new Map()
+      byMatch.set(matchKey(l), on.set(b, [...(on.get(b) ?? []), l]))
+    })
+  }
+  const matches = [...byMatch].filter(([, on]) => on.size > 1).map(([key, on]) => {
+    /** @type {Map<string, number>} */
+    const cents = new Map()
+    /** @type {Map<string, { market: string, pick: string, bets: string[] }>} */
+    const picks = new Map()
+    /** Each different set of selections once: many bets can hold the same. @type {Map<string, NamedSlip>} */
+    const sets = new Map()
+    let noStake = 0
+    for (const [b, legs] of on) {
+      if (b.stake) cents.set(b.currency ?? '', (cents.get(b.currency ?? '') ?? 0) + toCents(b.stake))
+      else noStake++
+      for (const l of legs) {
+        const id = `${l.market}|${l.pick}`
+        const p = picks.get(id) ?? { market: String(l.market ?? ''), pick: String(l.pick ?? ''), bets: [] }
+        p.bets.push(b.name || 'Unnamed bet')
+        picks.set(id, p)
+      }
+      sets.set(legs.map((l) => `${l.market}|${l.pick}`).sort().join('\n'), { legs: legs.map((l) => ({ ...l, key: selectionKey(l) })) })
+    }
+    const slips = [...sets.values()]
+    const [{ home, away, date }] = [...on.values()][0]
+    return {
+      key, home, away, date, bets: on.size, noStake,
+      stakes: [...cents].map(([currency, c]) => ({ currency, amount: fromCents(c) })),
+      picks: [...picks.values()].sort((a, b) => b.bets.length - a.bets.length),
+      clash: slips.some((_, a) => slips.some((_s, b) => b > a && pairClash(slips, a, b, key))),
+    }
+  })
+  return { open: open.length, matches: matches.sort((a, b) => b.bets - a.bets || String(a.date).localeCompare(String(b.date))) }
 }

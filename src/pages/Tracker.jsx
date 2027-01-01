@@ -9,12 +9,14 @@ import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
 import { CURRENCIES, MAX_STAKE, MAX_TOTAL_ODDS, MIN_ODDS, fmtMoney as money, parseDecimal, gradeWithStored, settleTracked, trackerSummary } from '../../shared/slip.mjs'
 import { BET_PERIODS, betsInPeriod, betHighlights, expectedWins, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/bet-history.mjs'
+import { openMatches } from '../../shared/compare.mjs'
+import { addDays } from '../../shared/dates.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import SpendLimit from '../components/SpendLimit.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
-import { fmtDateTime, fmtDateShort, fmtInt, fmtPct, fmtProb } from '../lib/format.js'
+import { fmtDateTime, fmtDateShort, fmtInt, fmtPct, fmtProb, slateToday } from '../lib/format.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { nText, ratePct } from '../lib/analytics.js'
@@ -287,6 +289,7 @@ function MyBets({ slate, go }) {
         <Figure label="ROI" value={sum.roi != null ? fmtPct(sum.roi) : '—'} note={`Profit ÷ settled stake · ${nText(sum.settledWithStake)}`} />
       </dl>
       {mixed && <p className="acca-note">Your bets use more than one currency; the totals add the amounts as entered, so they carry no currency symbol.</p>}
+      <OpenMatches bets={allBets} all={days == null} />
       <ExpectedActual bets={bets} sum={sum} currency={mixed ? null : currency} />
       <Highlights bets={bets} mixed={mixed} />
       <SizeBreakdown bets={bets} currency={mixed ? null : currency} />
@@ -441,6 +444,42 @@ function ExpectedActual({ bets, sum, currency }) {
           {x.leftOut > 0 && ` Not counted here: ${x.leftOut} settled ${x.leftOut === 1 ? 'bet' : 'bets'} whose prices or results do not give one clear chance of winning.`}
         </p>
       )}
+    </section>
+  )
+}
+
+const OPEN_MATCHES = 3
+const names = (/** @type {string[]} */ list) => (list.length > 3 ? `${list.slice(0, 3).join(', ')} and ${list.length - 3} more` : list.join(', '))
+/** What was staked on a match's bets: amounts in different currencies side by side, never added. @param {ReturnType<typeof openMatches>['matches'][number]} m */
+const stakedText = ({ stakes, noStake }) => {
+  const sums = stakes.map((s) => money(s.amount, s.currency)).join(' and ')
+  if (!sums) return 'No stake recorded.'
+  return `${sums} staked on those bets${noStake ? `; ${noStake} ${noStake === 1 ? 'has' : 'have'} no stake recorded` : ''}.`
+}
+
+/**
+ * Open bets that share a match read as separate chances, and are not (iteration 196). It states the fact: nothing
+ * about cashing out, hedging or betting more. Every open bet counts, whatever period is shown.
+ * @param {{ bets: Bet[], all: boolean }} props `all`: the page shows every period
+ */
+function OpenMatches({ bets, all }) {
+  const { open, matches } = useMemo(() => openMatches(bets, { since: addDays(slateToday(), -3) }), [bets])
+  const [every, setEvery] = useState(false)
+  if (!matches.length) return null
+  return (
+    <section aria-labelledby="om-title" className="tracker-chart">
+      <h3 id="om-title" className="subhead">Open bets that share a match</h3>
+      <p className="muted stats-note">These bets are not separate chances: one result can decide all of them.{!all && ' Every open bet is counted here, whenever it was placed.'}</p>
+      <ul className="open-matches">
+        {(every ? matches : matches.slice(0, OPEN_MATCHES)).map((m) => (
+          <li key={m.key}>
+            <strong>{m.home} v {m.away}</strong> <span className="muted">{fmtDateShort(m.date)}</span>
+            <p>In {m.bets} of your {open} open bets. {stakedText(m)}{m.clash && ' Some of them cannot win together.'}</p>
+            <ul>{m.picks.map((p) => <li key={`${p.market}|${p.pick}`}>{p.market}: {p.pick} <span className="muted">({names(p.bets)})</span></li>)}</ul>
+          </li>
+        ))}
+      </ul>
+      {!every && matches.length > OPEN_MATCHES && <button type="button" className="btn" onClick={() => setEvery(true)}>Show all {matches.length} matches</button>}
     </section>
   )
 }

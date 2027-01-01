@@ -1560,6 +1560,14 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Open bets that share a match (iteration 196, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 6).**
+  - `openMatches` (`shared/compare.mjs`) groups the undecided selections of a person's open bets by match. The Bet tracker
+    lists those in two or more bets: how many, what is staked on those bets, who backs what, and whether some of them cannot
+    win together. Every open bet counts, whatever period is shown.
+  - The stake is the whole bet's, and the text says so; amounts in different currencies are shown side by side. Matches more
+    than three days old are left out, as some never get a result.
+  - It states the fact only: nothing on cashing out, hedging or betting more. Nothing new is stored.
+  - Tests: `compare.test.mjs`, `tracker.test.jsx`, `mobile.spec.mjs`.
 - [x] **A record outsiders can check (iteration 195, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 4, without the witness).**
   - After each save of the day, `recordPosted` (`scripts/lib/posted-record.mjs`) writes every newly posted or changed set
     (daily, combos, each mixed batch) to a file. Its SHA-256 is the fingerprint; the file names the one before it. A rebuild

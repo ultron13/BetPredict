@@ -2,7 +2,7 @@
 import { test, expect } from './test.mjs'
 import { E2E_NOW } from './now.mjs'
 import { adult, pick } from './helpers.mjs'
-import { YESTERDAY } from './server.mjs'
+import { TODAY, YESTERDAY } from './server.mjs'
 import { targetSizeFailures } from './target-size.mjs'
 import { axeViolations } from './axe.mjs'
 import { obscuredFocus } from './focus-obscured.mjs'
@@ -581,6 +581,26 @@ test('expected and actual fits a phone with large sums and many bets (iteration 
     await page.setViewportSize({ width, height: 740 })
     const cut = await box.evaluate((el) => [...el.querySelectorAll('dt, dd, small, span')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map((x) => x.textContent))
     expect(cut, `${width} px`).toEqual([])
+    await noSideways(page)
+  }
+  expect(await axeViolations(page)).toEqual([])
+})
+
+test('open bets that share a match fit a phone with long names and large sums (iteration 196)', async ({ page }) => {
+  await adult(page)
+  await page.goto('/tracker')
+  await page.evaluate((date) => {
+    const leg = (i) => ({ key: `${date}|football|m${i}|Match Result|Wolverhampton Wanderers ${i} to win`, date, sport: 'football', matchId: `m${i}`, home: `Wolverhampton Wanderers ${i}`, away: 'Brighton & Hove Albion', market: 'Match Result', pick: `Wolverhampton Wanderers ${i} to win`, odds: 2.5, oddsKind: 'bookmaker' })
+    window.localStorage.setItem('betpredict.saved.v1', JSON.stringify(Array.from({ length: 6 }, (_, b) => ({
+      id: `b${b}`, name: `Saturday long shot number ${b} with a long name`, stake: 12500, currency: b % 2 ? 'R' : '£', savedAt: `${date}T08:00:00Z`, placedAt: `${date}T08:0${b}:00Z`, legs: [0, 1, 2, 3, 4].map(leg),
+    }))))
+  }, TODAY)
+  await page.reload()
+  const box = page.getByRole('region', { name: 'Open bets that share a match' })
+  await expect(box).toContainText('In 6 of your 6 open bets.')
+  await box.getByRole('button', { name: 'Show all 5 matches' }).click()
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 740 })
     await noSideways(page)
   }
   expect(await axeViolations(page)).toEqual([])
