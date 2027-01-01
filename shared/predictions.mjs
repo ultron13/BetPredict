@@ -102,24 +102,29 @@ export function unsettleable(tip, home, away) {
     // pick ("Arsenal Over 1.5"). "Total Goals: Over 2.5" names none.
     if (/team (?:goals|total)/i.test(market)) return 'team'
     const before = /^(.+?)\s+(?:over|under)\b/i.exec(pick)?.[1]
-    if (before && pickedSide(before, home, away)) return 'team'
+    if (before && mentionsSide(before, home, away)) return 'team'
   }
   if (TOTALS_MARKET.test(market)) {
     const named = market.replace(/\b(?:total|goals?|points?|over\/under|match|full[- ]time|game)\b/gi, ' ').trim()
-    if (named && pickedSide(named, home, away)) return 'team'
+    if (named && mentionsSide(named, home, away)) return 'team'
+    // "Over 2.5 - Chelsea", "Over 2.5 Chelsea goals" (iteration 200).
+    const after = /^\s*(?:over|under)\s+\d+(?:\.\d+)?\W+(.+)$/i.exec(pick)?.[1].replace(/\b(?:total|goals?|points?|runs?)\b/gi, ' ').trim()
+    if (after && sameTeam(after, home) !== sameTeam(after, away)) return 'team'
   }
   return null
 }
 
 /**
  * Which outcome a result-market tip backs: 'home' | 'draw' | 'away' | null.
- * When both names appear (e.g. "Al Ahli" inside "Al Ahli Jeddah") the longer wins.
+ * Null for a pick that says more than who wins, or that it is a draw: whatever the condition is, the
+ * pick is not that outcome (iteration 200). Before, only the conditions listed below were refused.
  * @param {Tip} tip @param {string | null | undefined} home @param {string | null | undefined} away
  * @returns {Outcome | null}
  */
 export function pickOutcome(tip, home, away) {
-  const named = namedOutcome(tip, home, away)
-  return named !== undefined ? named : pickedSide(tip.pick, home, away)
+  if (!tip || !isResultMarket(tip.market)) return null
+  if (PLAIN_DRAW.test(String(tip.pick ?? '').trim().replace(/[.!]$/, ''))) return 'draw'
+  return pickedSide(tip.pick, home, away)
 }
 
 /**
@@ -142,19 +147,41 @@ export function namedOutcome(tip, home, away) {
   return undefined
 }
 
+/** What may follow a team in a pick that says only that it wins. */
+const WINS = /\s+(?:to win|wins?|victory|ml|moneyline)$/i
+const PLAIN_DRAW = /^(?:(?:the )?(?:match|game) to (?:end|finish) (?:in |as )?)?(?:(?:a|the) )?draw$/i
+/** Small words inside club names ("Deportivo de La Coruña"). */
+const NAME_WORDS = new Set(['de', 'del', 'da', 'do', 'dos', 'das', 'di', 'la', 'le', 'el', 'al', 'of', 'the', 'and', 'van', 'der', 'den', 'und', 'e', 'y', 'i'])
+/** Words that are a condition even when written as part of a name ("Arsenal (ET)", "Arsenal On Penalties"). */
+const CONDITION_WORDS = new Set(['et', 'aet', 'ot', 'extra', 'time', 'overtime', 'penalties', 'pens', 'pk', 'on', 'in', 'after', 'before', 'with', 'without', 'no', 'not', 'or', 'to', 'win', 'wins', 'draw', 'only', 'from', 'by', 'if', 'any', 'anytime', 'first', 'last', 'scorer', 'comeback', 'clean', 'sheet', 'nil', 'both', 'score', 'goal', 'goals', 'easily', 'lead', 'qualify', 'half'])
+/** @param {unknown} s */
+const nameWords = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[A-Za-z0-9]+/g) ?? []
+
 /**
- * The side a pick names when it does not contain the full team name (2026-12-13: 18 result
- * tips on the 12 Dec slate were graded void: "West Ham to win" for West Ham United, "QPR to
- * win" for Queens Park Rangers, "Sheffield Utd to win" for Sheffield United). The team is read
- * from the pick ("X to win", "X win", "X"), matched by team key first, then by `sameTeam` when
- * only one side fits. A pick that could be either side (PSG v Paris FC by the loose rule)
- * names neither.
- * @param {unknown} pick @param {string | null | undefined} home @param {string | null | undefined} away
- * @returns {'home' | 'away' | null}
+ * Whether the words a pick adds to a team's own name could belong to a club's name ("West Ham
+ * United" for West Ham, "1. FC Köln", "Schalke 04") and not be a condition ("Arsenal without
+ * conceding"): capitals, small name words or a year, never a comma or a word that sets a condition.
+ * @param {string} name @param {string} team
  */
-function pickedSide(pick, home, away) {
-  const name = String(pick ?? '').replace(/\s+(?:to win|win|to beat\b.*|victory|ml|moneyline)\s*$/i, '').trim()
-  if (!name || !home || !away) return null
+function onlyNameWords(name, team) {
+  const own = new Set(nameWords(team).map((w) => w.toLowerCase()))
+  const extra = nameWords(name).filter((w) => !own.has(w.toLowerCase()))
+  if (extra.length && /[,;]/.test(name)) return false
+  return extra.every((w, i) => {
+    const l = w.toLowerCase()
+    if (CONDITION_WORDS.has(l)) return false
+    if (/^\d+$/.test(w)) return w.length > 1 || (i === 0 && name.startsWith(w))
+    return NAME_WORDS.has(l) || /^[A-Z]/.test(w)
+  })
+}
+
+/** The side a text is the name of, and nothing more. @param {string} name @param {string} home @param {string} away @returns {'home' | 'away' | null} */
+function sideNamed(name, home, away) {
+  // The exact name first: "Al Ahli" and "Al Ahli Jeddah" are both the same team by the loose rule.
+  const exact = (/** @type {string} */ s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  for (const same of [(/** @type {string} */ t) => t.trim().toLowerCase() === name.toLowerCase(), (/** @type {string} */ t) => exact(t) !== '' && exact(t) === exact(name)]) {
+    if (same(home) !== same(away)) return same(home) ? 'home' : 'away'
+  }
   const k = teamKey(name)
   const kh = teamKey(home)
   const ka = teamKey(away)
@@ -164,7 +191,33 @@ function pickedSide(pick, home, away) {
   }
   const h = sameTeam(name, home)
   const a = sameTeam(name, away)
-  return h === a ? null : h ? 'home' : 'away'
+  if (h === a) return null
+  return onlyNameWords(name, h ? home : away) ? (h ? 'home' : 'away') : null
+}
+
+/** Whether a text speaks of one of the sides, whatever else it says. @param {string} text @param {string | null | undefined} home @param {string | null | undefined} away */
+const mentionsSide = (text, home, away) => sameTeam(text, home) || sameTeam(text, away)
+
+/**
+ * The side a pick backs to win, when it says that and nothing more: "X to win", "X win", "X", "X
+ * to beat Y", the team under any name `sameTeam` knows ("QPR" for Queens Park Rangers). Null for a
+ * pick that could be either side (PSG v Paris FC by the loose rule) or that says anything else
+ * (iteration 200, release audit F1: "Arsenal to win without conceding" was graded as a win).
+ * @param {unknown} pick @param {string | null | undefined} home @param {string | null | undefined} away
+ * @returns {'home' | 'away' | null}
+ */
+function pickedSide(pick, home, away) {
+  // The final score of a sport with overtime includes it.
+  const text = String(pick ?? '').trim().replace(/[.!]$/, '').replace(/\s*\((?:incl?\.?|including) (?:overtime|ot)\)$/i, '').trim()
+  if (!text || !home || !away) return null
+  const beat = /^(.+?)\s+to beat\s+(.+)$/i.exec(text)
+  if (beat) {
+    const side = sideNamed(beat[1], home, away)
+    const other = sideNamed(beat[2], home, away)
+    return side && other && side !== other ? side : null
+  }
+  const name = text.replace(WINS, '')
+  return name ? sideNamed(name, home, away) : null
 }
 
 /**
@@ -426,13 +479,14 @@ export function settleTip(input, hg, ag, home, away) {
   if (isResultMarket(m)) {
     // "Arsenal to win or draw", "Draw or Arsenal": a double chance written as a result pick
     // (iteration 86; the word "draw" made it a draw pick, lost on an Arsenal win).
-    if (/\bor\b|\//.test(p)) {
+    const plain = pickOutcome(tip, home, away) // first: "Bodo/Glimt to win" is one team
+    if (!plain && /\bor\b|\//.test(p)) {
       const dc = doubleChance(String(tip.pick ?? '').replace(/\s+to win\b/i, ''), home, away)
       if (!dc) return 'void'
       const actual = hg > ag ? '1' : ag > hg ? '2' : 'X'
       return dc.includes(actual) ? 'won' : 'lost'
     }
-    const o = pickOutcome(tip, home, away)
+    const o = plain
     if (!o) return 'void'
     const actual = hg > ag ? 'home' : ag > hg ? 'away' : 'draw'
     return o === actual ? 'won' : 'lost'

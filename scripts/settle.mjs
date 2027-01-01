@@ -17,7 +17,7 @@ import { getClient, getSlate, listDates, saveSlate, saveLedgerDay, close as clos
 import { getDb } from './lib/db.mjs'
 import { stepLog } from './lib/step-log.mjs'
 import { trackRecordLedger, rowsByDate } from './lib/track-record.mjs'
-import { settleSlate, settleFixtureTwins } from './lib/settlement.mjs'
+import { settleSlate, spreadPostponed, settleFixtureTwins } from './lib/settlement.mjs'
 import { collectResults, materialise, addResult, resultsCheck } from './lib/results.mjs'
 import { soccerVitalFinals, SV_PAGES_PER_RUN } from './lib/soccervital-results.mjs'
 import { sourceGate } from '../shared/sources.mjs'
@@ -226,15 +226,18 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
       saFinals++
     }
     if (saFinals) log.log(`[settle] Statarea date pages gave ${saFinals} final score(s)`)
+    // Matches a source says were postponed: shown as such, never graded. Marked before grading
+    // (iteration 200): the next day's score, when it was played then, would be taken otherwise.
+    const marks = new Map(loaded.map(([, s]) => [s, markPostponed(s, saPages.postponed, now().toISOString())]))
+    const copies = spreadPostponed(loaded.map(([, s]) => s))
     for (const [d, slate] of loaded) {
       const n = settleSlate(slate, results, now().toISOString(), list)
       // I-03: which unsettled tipped matches a result source lists at all.
       const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked), statarea: statareaEnabled(env), openLiga: olFixtures })
       const named = smPages ? await nameCompetitions(slate, fetchHtml, budget, log) : 0
-      // Matches the source says were postponed: shown as such, never graded.
-      const postponed = markPostponed(slate, saPages.postponed, now().toISOString())
+      const postponed = marks.get(slate) ?? 0
       if (postponed) log.log(`[settle] ${d}: ${postponed} match(es) postponed per Statarea`)
-      if (n.settled || n.backfilled || marked || named || postponed || svMoved.has(slate)) await store.saveSlate(d, slate)
+      if (n.settled || n.backfilled || marked || named || postponed || copies.has(slate) || svMoved.has(slate)) await store.saveSlate(d, slate)
       settled += n.settled
       backfilled += n.backfilled
       slates.push(slate)

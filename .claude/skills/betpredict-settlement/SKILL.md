@@ -22,7 +22,10 @@ A wrong grade goes into the public track record and is never revisited, so the r
    picks (`period: 'regulation'`) are graded only when overtime could not change them
    (iteration 67). A pick with a second condition ("to win and both teams to score", "to win to
    nil", "by 2+") is void, never graded on one part (`unsettleable` returns 'combined', iteration
-   170). Before changing `unsettleable`, compare old and new grades on the picks the live site serves.
+   170). A result pick is read the other way round: it counts only when nothing but one side's name (or
+   "draw") and a plain "to win" is left (`pickedSide`, iteration 200), so an unknown condition is void.
+   Never go back to a list of refused conditions. Before changing `unsettleable`, compare old and new grades on the picks the live site serves.
+   A match marked `postponed` is never graded, except by the owner's manual score (iteration 200).
 4. **Know what each source's score means.** Extra time and penalties must not leak into a
    90-minute market; if a source cannot say, refuse its score for that market.
 5. **Picks are locked at kick-off** (`scripts/lib/pick-lock.mjs`, iteration 123): only a pick first

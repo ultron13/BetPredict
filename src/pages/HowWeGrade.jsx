@@ -46,7 +46,8 @@ export default function HowWeGrade({ go }) {
           <li>Final scores come from the result sources named on {link('/sources', 'Data sources')}, checked through the day.</li>
           <li>A score is used only when it fits one match: the same teams, at most a day apart. If two games could fit, the pick stays pending.</li>
           <li>If two sources disagree, the one higher on our list is used. We can also correct a score by hand.</li>
-          <li>A match shows &ldquo;No result source&rdquo; when nobody we use lists it 48 hours after kick-off. Its picks are left ungraded, and so are those of a postponed match.</li>
+          <li>A match shows &ldquo;No result source&rdquo; when nobody we use lists it 48 hours after kick-off. Its picks are left ungraded.</li>
+          <li>Picks on a match marked postponed or abandoned are left ungraded, even if it is played on another day.</li>
           <li>Football is graded on the score after 90 minutes and stoppage time. Extra time and penalties do not count.</li>
         </ul>
       </Panel>
@@ -67,7 +68,7 @@ export default function HowWeGrade({ go }) {
             </tbody>
           </table>
         </TableScroll>
-        <p className="panel-pad muted">Void means the pick neither won nor lost: the stake would be returned, or the final score cannot settle it. A pick that asks for two things at once, such as a win with both teams to score, or a win by two goals, is void too: we do not grade one half of it.</p>
+        <p className="panel-pad muted">Void means the pick neither won nor lost: the stake would be returned, or the final score cannot settle it. A pick that asks for two things at once, such as a win with both teams to score, or a win by two goals, is void too: we do not grade one half of it. The same goes for any condition on a win, such as &ldquo;without conceding&rdquo; or &ldquo;on penalties&rdquo;.</p>
       </Panel>
 
       <Panel title="What goes into the record">

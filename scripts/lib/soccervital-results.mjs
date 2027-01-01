@@ -65,9 +65,9 @@ export function parseSoccerVitalDate(html) {
  * Final scores for `slate`'s unsettled football matches with a SoccerVital page:
  * [{ home, away, hg, ag, date }] in the slate's own team names. Uses and decrements
  * `budget.left` per page fetched; a failed fetch is skipped (tried again next run). A page
- * without a final score whose title dates the match after the day it was due marks the match
- * postponed (`m.postponed`, with the new date); `moved` collects those matches. The page is
- * still read on later runs, so the match settles once it is played.
+ * whose title dates the match after the day it was due marks the match postponed (`m.postponed`,
+ * with the new date); `moved` collects those matches. The page is still read on later runs, for a
+ * date moved again; its score is never used.
  * @param {SrSlate | null | undefined} slate
  * @param {{ fetchHtml?: (url: string) => Promise<string>, now?: Date, budget?: { left: number },
  *   log?: (msg: string) => void, moved?: SrMatch[] }} [opts]
@@ -100,19 +100,18 @@ export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = ne
         if (!fetchHtml) throw new Error('no fetchHtml given')
         const html = await fetchHtml(page)
         const final = parseSoccerVitalFinal(html)
-        if (final) out.push({ home: m.home, away: m.away, ...final, date: slate?.slateDate })
-        else {
-          const due = m.kickoffUtc ? m.kickoffUtc.slice(0, 10) : slate?.slateDate
-          // Near midnight UTC the title's day may be the next one in another zone: only a
-          // move of two days or more counts then.
-          const hour = m.kickoffUtc ? Number(m.kickoffUtc.slice(11, 13)) : 12
-          const after = due && (hour >= 22 || hour < 2) ? addDays(due, 1) : due
-          const to = parseSoccerVitalDate(html)
-          if (to && after && to > after && m.postponed?.rescheduledTo !== to) {
-            m.postponed = { source: 'SoccerVital', rescheduledTo: to, checkedAt: now.toISOString() }
-            moved.push(m)
-          }
+        const due = m.kickoffUtc ? m.kickoffUtc.slice(0, 10) : slate?.slateDate
+        // Near midnight UTC the title's day may be the next one in another zone: only a
+        // move of two days or more counts then.
+        const hour = m.kickoffUtc ? Number(m.kickoffUtc.slice(11, 13)) : 12
+        const after = due && (hour >= 22 || hour < 2) ? addDays(due, 1) : due
+        const to = parseSoccerVitalDate(html)
+        if (to && after && to > after && m.postponed?.rescheduledTo !== to) {
+          m.postponed = { source: 'SoccerVital', rescheduledTo: to, checkedAt: now.toISOString() }
+          moved.push(m)
         }
+        // A moved match stays ungraded (iteration 200): its score is another day's, and would carry this slate's date.
+        if (final && !m.postponed) out.push({ home: m.home, away: m.away, ...final, date: slate?.slateDate })
       } catch (e) {
         log(`[settle] SoccerVital ${page}: ${/** @type {Error} */ (e).message}`)
       }

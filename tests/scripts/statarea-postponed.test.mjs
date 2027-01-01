@@ -117,6 +117,54 @@ describe('abandoned matches from Statarea date pages (live 2026-12-15: Chaves v 
   })
 })
 
+describe('a postponed or abandoned match played on another day is not graded (iteration 200, release audit F2)', async () => {
+  const { settleSlate, settleFixtureTwins, spreadPostponed } = await import('../../scripts/lib/settlement.mjs')
+  const { createResultsMap, MANUAL } = await import('../../scripts/lib/results.mjs')
+  const NOW = '2026-12-14T09:00:00Z'
+  /** @returns {[Map<string, import('../../scripts/lib/results.mjs').ResultScore>, import('../../scripts/lib/results.mjs').ResultRow[]]} */
+  const scored = (date, source = 'football-data.org') => {
+    const { map, list, put } = createResultsMap()
+    put('Hornchurch', 'Maidstone', 2, 0, date, source, source === MANUAL ? undefined : 'football')
+    return [map, list]
+  }
+  const game = (over = {}) => match({ id: 'h', home: 'Hornchurch', away: 'Maidstone', kickoffUtc: '2026-12-12T15:00:00.000Z', tips: [tip('sa', 'Match Result', 'Hornchurch to win')], ...over })
+  const day = (date, ...matches) => slate(date, [{ key: 'football', matches }])
+
+  it.each([[{ source: 'Statarea' }], [{ source: 'Statarea', abandoned: true }], [{ source: 'SoccerVital', rescheduledTo: '2026-12-13' }]])('marked %o', (postponed) => {
+    const s = day('2026-12-12', game({ postponed }))
+    const [map, list] = scored('2026-12-13')
+    expect([settleSlate(s, map, NOW, list).settled, s.sports[0].matches[0].result]).toEqual([0, undefined])
+    const open = day('2026-12-12', game()) // the same score does settle a match without the mark
+    expect(settleSlate(open, map, NOW, list).settled).toBe(1)
+  })
+
+  it('a score the owner sets by hand still counts', () => {
+    const s = day('2026-12-12', game({ postponed: { source: 'Statarea' } }))
+    const [map, list] = scored(null, MANUAL)
+    expect(settleSlate(s, map, NOW, list).settled).toBe(1)
+  })
+
+  it('its listing on the new day is graded there and lends the old one nothing; a copy of the old day is marked too', () => {
+    const s11 = day('2026-12-11', game()), s12 = day('2026-12-12', game({ postponed: { source: 'Statarea' } })), s13 = day('2026-12-13', game({ kickoffUtc: '2026-12-13T15:00:00.000Z' }))
+    expect([...spreadPostponed([s11, s12, s13])]).toEqual([s11])
+    const [map, list] = scored('2026-12-13')
+    for (const s of [s11, s12, s13]) settleSlate(s, map, NOW, list)
+    settleFixtureTwins([s11, s12, s13], NOW)
+    expect([s11, s12, s13].map((s) => s.sports[0].matches[0].result?.score)).toEqual([undefined, undefined, '2-0'])
+  })
+
+  it('the run that first reads the mark does not grade it from the next day\'s score', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'bp-post2-'))
+    const slates = { '2026-12-12': day('2026-12-12', game()) }
+    const store = { getClient: async () => {}, closeStore: async () => {}, listDates: async () => ['2026-12-12'], getSlate: async (d) => clone(slates[d]), saveSlate: async (d, s) => { slates[d] = s }, saveLedgerDay: async () => {} }
+    const [results, list] = scored('2026-12-13')
+    const collect = async () => ({ results, list, fixtures: [], olFixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 1, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-14' } })
+    await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml: async (u) => (u.includes('statarea.com/predictions/date/2026-12-12') ? PAGE : ''), env: { STATAREA_RESULTS: '1' }, now: () => new Date(NOW), log: partial({ log: () => {}, warn: () => {} }) })
+    expect(slates['2026-12-12'].sports[0].matches[0]).toMatchObject({ postponed: { source: 'Statarea' } })
+    expect(slates['2026-12-12'].sports[0].matches[0].result).toBeUndefined()
+  })
+})
+
 describe('postponed matches on the day itself (live 2026-12-13: two Regionalliga games)', () => {
   it('the hourly Statarea read returns the page\'s postponed matches, dated', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -173,7 +221,7 @@ describe('a match SoccerVital has moved to a later date (live 2026-12-13: Piast 
       moved: page('Monday 14th December 2026'),
       same: page('Saturday 12th December 2026'),
       late: page('Sunday 13th December 2026'),
-      played: page('Monday 14th December 2026', '<div class="resultitle">2 - 1</div> <div class="timeresult">FT</div>'),
+      played: page('Saturday 12th December 2026', '<div class="resultitle">2 - 1</div> <div class="timeresult">FT</div>'),
     }
     const fetchHtml = vi.fn(async (u) => pages[/com\/(\w+)-soccer/.exec(u)[1]])
     const moved = []
@@ -188,6 +236,13 @@ describe('a match SoccerVital has moved to a later date (live 2026-12-13: Piast 
     await soccerVitalFinals(s, { fetchHtml, now: new Date('2026-12-13T10:00:00Z'), moved: again })
     expect(again).toEqual([])
     expect(fetchHtml.mock.calls.filter(([u]) => u.includes('/moved-')).length).toBe(2)
+  })
+
+  it('a final score on a page that now names a later date marks the match and is not used (iteration 200)', async () => {
+    const s = slate('2026-12-12', [{ key: 'football', matches: [sv('moved', '2026-12-12T17:00:00.000Z')] }])
+    const fetchHtml = async () => page('Monday 14th December 2026', '<div class="resultitle">2 - 1</div> <div class="timeresult">FT</div>')
+    for (let i = 0; i < 2; i++) expect(await soccerVitalFinals(s, { fetchHtml, now: new Date('2026-12-14T21:00:00Z') })).toEqual([])
+    expect(s.sports[0].matches[0].postponed).toMatchObject({ rescheduledTo: '2026-12-14' })
   })
 
   it('the settle run saves the slate and the details name the new date', async () => {

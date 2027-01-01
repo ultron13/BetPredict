@@ -1561,6 +1561,18 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Two grading faults from the release audit (iteration 200, 2027-01-01).** Each has tests that failed before the fix.
+  - **A condition on a win was graded as a plain win.** Result picks were refused by a list of known conditions
+    (iteration 170), so an unlisted one passed: "Arsenal to win without conceding" won at 2-1, "No draw" won at 1-1. The
+    rule is turned round (`pickedSide`, `shared/predictions.mjs`): a result pick counts only when nothing but one side's
+    name, or "draw", and a plain "to win" is left; anything else is void, is no vote and joins no accumulator. Also
+    void now: a team's total named after the line ("Over 2.5 - Chelsea").
+  - **A postponed or abandoned match was graded when played the next day**, since a score may be a day either side.
+    `settleMatch` now leaves a marked match alone, except for the owner's manual score; a run marks matches before it
+    grades; the mark goes to copies of the match on other days' lists (`spreadPostponed`); and a SoccerVital score on
+    a page that names a later date is not used. The match at its new date is still graded there.
+  - Old and new grades compared on every pick stored in the repository (six scores each): one pick differs, "Bodo/Glimt
+    to win", which the slash had made void. Grades already saved are not changed.
 - [x] **Iterations 185 to 197 reviewed (iteration 198, 2027-01-01).** They were never merged, so the automated review
   of pull requests never saw them; their code was read in full here. Two mistakes found and fixed, each with a test that
   failed before the fix:

@@ -3,7 +3,7 @@
 import { pickHeadline, settleTip, gradeTip, normalizeMatch, normName } from '../../shared/predictions.mjs'
 import { sameFixture, kickoffDate, PREVIEW_DAYS } from '../../shared/identity.mjs'
 import { addDays, localDate, slateZone } from '../../shared/dates.mjs'
-import { nearDates, resultKey } from './results.mjs'
+import { MANUAL, nearDates, resultKey } from './results.mjs'
 import { setAsideLate } from './pick-lock.mjs'
 
 export { pickHeadline, settleTip }
@@ -16,7 +16,7 @@ export { pickHeadline, settleTip }
  * @typedef {{ status?: Grade, score?: string, tip?: { source?: string, market?: string | null, pick?: unknown },
  *   tipResults?: Array<TipGrade | null>, settledAt?: string, source?: string, twinOf?: string }} MatchResult
  * @typedef {import('../../shared/predictions.mjs').PredMatch & { id?: string, kickoffUtc?: string | null,
- *   matchDate?: string | null, result?: MatchResult | null }} SetMatch
+ *   matchDate?: string | null, result?: MatchResult | null, postponed?: unknown }} SetMatch
  * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: SetMatch[] }> }} SetSlate
  */
 
@@ -103,7 +103,10 @@ export function settleMatch(match, score, now = new Date().toISOString()) {
     match.result.tipResults = gradeTips(match, +mm[1], +mm[2])
     return true
   }
-  if (!score) return false
+  // A match marked postponed or abandoned stays ungraded, as "How we grade" says, whenever it is played
+  // (iteration 200, release audit F2): the next day's score is within the day either side a score may be.
+  // Only a score the owner sets by hand passes the mark.
+  if (!score || (match.postponed && score.source !== MANUAL)) return false
   setAsideLate(match) // no pick first seen after kick-off is graded, whatever stored it
   const headline = pickHeadline(normalizeMatch(match).tips)
   if (!headline) return false
@@ -135,6 +138,34 @@ export function notStarted(m, slateDate, now = new Date().toISOString()) {
   const k = typeof m.kickoffUtc === 'string' ? Date.parse(m.kickoffUtc) : NaN
   if (Number.isFinite(k)) return k > t
   return matchDay(m, slateDate) > now.slice(0, 10)
+}
+
+/**
+ * Put a match's postponed mark on its copies: the same fixture on the same day, listed on another
+ * slate (a source marks only the slate of the day itself). The fixture at its new date is another
+ * day's and keeps none (iteration 200). Returns the slates changed.
+ * @param {SetSlate[]} slates
+ * @returns {Set<SetSlate>}
+ */
+export function spreadPostponed(slates) {
+  /** @type {Array<{ sport: string, day: string, m: SetMatch }>} */
+  const all = slates.flatMap((s) => s.sports.flatMap((sp) => sp.matches.map((m) => ({ sport: sp.key, day: matchDay(m, s.slateDate), m }))))
+  const marked = all.filter((x) => x.m.postponed)
+  /** @type {Set<SetSlate>} */
+  const changed = new Set()
+  for (const s of slates) {
+    for (const sp of s.sports) {
+      for (const m of sp.matches) {
+        if (m.result || m.postponed) continue
+        const day = matchDay(m, s.slateDate)
+        const from = marked.find((x) => x.sport === sp.key && x.day === day && sameFixture(m, x.m) === 'same')
+        if (!from) continue
+        m.postponed = from.m.postponed
+        changed.add(s)
+      }
+    }
+  }
+  return changed
 }
 
 /**
