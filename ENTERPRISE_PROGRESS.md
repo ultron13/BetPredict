@@ -147,7 +147,6 @@ use (3.1); production's Redis keeps nothing across a restart, breaks included (3
 | Item | From |
 |---|---|
 | Your own calls stay in one browser: clearing it loses them, another device does not show them, and a result is missed when the page is not opened within 31 days. Keeping them in the account needs a per-user record (`deleteUser`, "Download my data", the privacy notice) | iteration 207 |
-| `/api/posted` reads the whole permanent list of fingerprints for each fresh answer: about 8 a day, near 1.4 MB a year (read, not measured). Look one up by its hash, and read only the last 31 days for the list, before it reaches a year | iteration 198 |
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
@@ -1562,6 +1561,14 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The list of fingerprints reads only what it needs (iteration 209, 2027-01-01; debt of 198).** `/api/posted`, a look-up, a file
+  download and every recording run read the whole permanent list. Measured on a local Redis with three years of entries (8,760):
+  4.0 MB and 22 ms each time, before any network.
+  - `listPosted(from)` reads backwards by entry number, 256 at a time, until it is past the day asked for: 0.2 MB and 1.4 ms, however
+    old the list. It always includes the newest entry, which the next one follows.
+  - New permanent key `posted:index` (fingerprint → number), written by the same Lua step as the entry. `getPosted` finds one in 0.2 ms.
+    Entries from before the index are added to it by the first look-up that misses; the record itself is not touched.
+  - Tests: a 1,000-entry list, a page boundary, a record that stopped long ago, filling the index; the same over a real Redis.
 - [x] **Review of iterations 205 to 207 (iteration 208, 2027-01-01).** Four faults, all in *Your own calls*, fixed with tests:
   - A call was offered on matches without a pick we can mark. Their final score is never recorded (`settleMatch`), so the call would
     have waited for good. It is offered only where there is such a pick.

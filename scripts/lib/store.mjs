@@ -5,6 +5,7 @@
 import { promisify } from 'node:util'
 import { brotliCompress, brotliDecompress, constants as zlib } from 'node:zlib'
 import { createClient } from 'redis'
+import { addDays } from '../../shared/dates.mjs'
 import { logger } from '../../shared/logger.mjs'
 import { checkStoredSlate } from './stored-slate.mjs'
 
@@ -329,20 +330,58 @@ export async function getLedgerArchive({ before } = {}) {
 // The record of posted accumulators (iteration 195, posted-record.mjs): the fingerprints for good, each file for
 // as long as its day's slate.
 export const POSTED_LOG = 'posted:log'
+/** Fingerprint → its entry's number, so one is found without reading the list (iteration 209). */
+export const POSTED_INDEX = 'posted:index'
+/** Entries read at a time: about a month of them. */
+export const POSTED_PAGE = 256
+/** How long before its day a set may have been recorded, with room to spare: days ahead are fetched too. */
+const POSTED_AHEAD_DAYS = 7
 export const POSTED_FILE = (/** @type {string} */ hash) => `posted:file:${hash}`
 
-/** Adds an entry and its file only while the newest entry is still number ARGV[1]: one atomic step. */
+/** Adds an entry, its file and its place in the index only while the newest entry is still number ARGV[1]: one atomic step. */
 export const APPEND_POSTED_LUA = `
 local top = redis.call('ZREVRANGE', KEYS[1], 0, 0, 'WITHSCORES')
 if tonumber(top[2] or '0') ~= tonumber(ARGV[1]) then return 0 end
 redis.call('SET', KEYS[2], ARGV[3], 'EX', ARGV[4])
 redis.call('ZADD', KEYS[1], tonumber(ARGV[1]) + 1, ARGV[2])
+redis.call('HSET', KEYS[3], ARGV[5], tonumber(ARGV[1]) + 1)
 return 1`
 
-/** Every entry, oldest first. @returns {Promise<import('./posted-record.mjs').PostedEntry[]>} */
-export async function listPosted() {
+/**
+ * The entries, oldest first: with `from`, every one for that day or later, some older ones, and always the newest.
+ * The list is kept for good, so a caller reads only the end it needs (iteration 209).
+ * @param {string} [from] YYYY-MM-DD
+ * @returns {Promise<import('./posted-record.mjs').PostedEntry[]>}
+ */
+export async function listPosted(from) {
   const c = await getClient()
-  return (await c.zRange(POSTED_LOG, 0, -1)).map((raw) => JSON.parse(raw))
+  const since = from ? addDays(from, -POSTED_AHEAD_DAYS) : ''
+  /** @type {import('./posted-record.mjs').PostedEntry[]} newest first */
+  const out = []
+  for (let n = Number.POSITIVE_INFINITY; ;) {
+    // By number, not by place: an entry added between two pages would move every place by one.
+    const raw = await c.zRange(POSTED_LOG, Number.isFinite(n) ? `(${n}` : '+inf', '-inf', { BY: 'SCORE', REV: true, LIMIT: { offset: 0, count: POSTED_PAGE } })
+    for (const r of raw) out.push(JSON.parse(r))
+    const last = out.at(-1)
+    if (raw.length < POSTED_PAGE || !last || (since && last.recordedAt < since)) return out.reverse()
+    n = last.n
+  }
+}
+
+/** The entry with that fingerprint, however old, or null. @param {string} hash @returns {Promise<import('./posted-record.mjs').PostedEntry | null>} */
+export async function getPosted(hash) {
+  const c = await getClient()
+  let n = await c.hGet(POSTED_INDEX, hash)
+  if (n == null) {
+    // Unknown, unless the index lacks entries (recorded before there was one): then it is filled, once.
+    if (await c.hLen(POSTED_INDEX) >= await c.zCard(POSTED_LOG)) return null
+    const all = await listPosted()
+    await c.hSet(POSTED_INDEX, Object.fromEntries(all.map((e) => [e.hash, String(e.n)])))
+    return all.find((e) => e.hash === hash) ?? null
+  }
+  const [raw] = await c.zRange(POSTED_LOG, n, n, { BY: 'SCORE' })
+  const entry = raw === undefined ? null : JSON.parse(raw)
+  return entry?.hash === hash ? entry : null
 }
 
 /**
@@ -351,8 +390,8 @@ export async function listPosted() {
  */
 export async function appendPosted(entry, text) {
   const c = await getClient()
-  const args = [String(entry.n - 1), JSON.stringify(entry), await pack(text), String(TTL_SECONDS)]
-  return Number(await c.eval(APPEND_POSTED_LUA, { keys: [POSTED_LOG, POSTED_FILE(entry.hash)], arguments: args })) === 1
+  const args = [String(entry.n - 1), JSON.stringify(entry), await pack(text), String(TTL_SECONDS), entry.hash]
+  return Number(await c.eval(APPEND_POSTED_LUA, { keys: [POSTED_LOG, POSTED_FILE(entry.hash), POSTED_INDEX], arguments: args })) === 1
 }
 
 /** The file with that fingerprint, exactly as recorded; null once it has expired. @param {string} hash @returns {Promise<string | null>} */

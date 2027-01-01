@@ -46,5 +46,5 @@ A wrong grade goes into the public track record and is never revisited, so the r
   update its text and examples with any rule it covers.
 - Posted accumulators are fingerprinted (`scripts/lib/posted-record.mjs`). New code that changes a posted day's
   accumulators must call `recordPosted` after saving, so the change is a new version. Never edit or delete
-  `posted:log` or `posted:file:*`, and add no other source's picks, links or prices to the files.
+  `posted:log`, `posted:index` or `posted:file:*`, and add no other source's picks, links or prices to the files.
 - Old stored data keeps its grades unless a migration is deliberate and recorded.

@@ -198,7 +198,7 @@ export async function startE2eServer({ port = PORT } = {}) {
   const postedFiles = new Map()
   await recordPosted({ listPosted: async () => [...postedLog], appendPosted: async (e, text) => { postedLog.push(e); postedFiles.set(e.hash, text); return true } }, byDate.get(TODAY))
   const store = { listDates: async () => retained, getSlate: async (d) => byDate.get(d) ?? null, getSlates: async (ds) => ds.map((d) => byDate.get(d)).filter(Boolean), ping: async () => true,
-    listPosted: async () => postedLog, getPostedFile: async (h) => postedFiles.get(h) ?? null }
+    listPosted: async () => postedLog, getPosted: async (h) => postedLog.find((e) => e.hash === h) ?? null, getPostedFile: async (h) => postedFiles.get(h) ?? null }
   const app = createApp({
     store, db, distDir: resolve(import.meta.dirname, '../dist'), log: () => {},
     // Page loads make several API calls each; the per-minute limits are for the public internet.

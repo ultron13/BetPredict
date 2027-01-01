@@ -93,7 +93,7 @@ const BROTLI = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } }
  * @typedef {Awaited<ReturnType<typeof jsonBody>>} Body
  * @typedef {typeof import('../scripts/lib/store.mjs')} StoreModule
  * @typedef {Pick<StoreModule, 'listDates' | 'getSlate' | 'ping'>
- *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary' | 'getLedgerArchive' | 'listPosted' | 'getPostedFile' | 'acquireLock' | 'releaseLock'>>} AppStore
+ *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary' | 'getLedgerArchive' | 'listPosted' | 'getPosted' | 'getPostedFile' | 'acquireLock' | 'releaseLock'>>} AppStore
  *   the slate store: the Redis module, or a fake with the same calls (the lock calls are needed
  *   only with `cron`, and checked when it is given)
  * @typedef {Awaited<ReturnType<typeof defaultGetDb>>} Db
@@ -610,20 +610,26 @@ export function createApp({
 
   // The fingerprints of what was posted (iteration 195, scripts/lib/posted-record.mjs): the retained days', or
   // the one asked for, which may be older than its file.
-  const loadPosted = () => cached('posted', async () => (store.listPosted ? await store.listPosted() : []))
-  const isFingerprint = (/** @type {unknown} */ v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
+  /** @param {unknown} v @returns {v is string} */
+  const isFingerprint = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
   app.get('/api/posted', route(async (req, res) => {
     const { fingerprint: wanted } = req.query
     if (wanted !== undefined && !isFingerprint(wanted)) return res.status(400).json({ error: 'invalid_fingerprint', message: 'fingerprint must be 64 characters, 0-9 and a-f' })
-    const all = await loadPosted()
-    const from = addDays(/** @type {string} */ (localDate(new Date(), slateZone())), -RETAIN_DAYS)
-    const entries = all.filter((e) => (wanted ? e.hash === wanted : e.date > from)).reverse().map(({ content: _, ...e }) => e)
+    const shown = (/** @type {import('../scripts/lib/posted-record.mjs').PostedEntry[]} */ list) => list.map(({ content: _, ...e }) => e)
+    if (isFingerprint(wanted)) {
+      const entry = await store.getPosted?.(wanted)
+      return res.set(PUBLIC_CACHE).json({ entries: shown(entry ? [entry] : []) })
+    }
+    const entries = await cached('posted', async () => {
+      const from = addDays(/** @type {string} */ (localDate(new Date(), slateZone())), 1 - RETAIN_DAYS)
+      return shown(((await store.listPosted?.(from)) ?? []).filter((e) => e.date >= from).reverse())
+    })
     res.set(PUBLIC_CACHE).json({ entries })
   }))
   app.get('/api/posted-file', route(async (req, res) => {
     const { fingerprint: wanted } = req.query
     if (!isFingerprint(wanted)) return res.status(400).json({ error: 'invalid_fingerprint', message: 'fingerprint must be 64 characters, 0-9 and a-f' })
-    const entry = (await loadPosted()).find((e) => e.hash === wanted)
+    const entry = await store.getPosted?.(wanted)
     const text = entry && store.getPostedFile ? await store.getPostedFile(entry.hash) : null
     if (!entry || text == null) return res.status(404).json({ error: 'not_found', message: `No file with this fingerprint. Files are kept for ${RETAIN_DAYS} days.` })
     const name = ['betpredict', entry.date, entry.kind, entry.batch, entry.version > 1 ? `v${entry.version}` : null].filter((x) => x != null).join('-')

@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto'
  * @typedef {{ status?: unknown, size?: unknown, ticket?: unknown, combinedProb?: unknown, legs?: PLeg[] }} PTicket
  * @typedef {{ slateDate: string, accumulators?: unknown, accumulatorsMeta?: unknown, combos?: unknown, mixed?: unknown }} PSlate
  * @typedef {{ kind: PostedKind, batch?: number, postedAt: string | null, accumulators: ReturnType<typeof accumulatorOf>[] }} Posting
- * @typedef {{ listPosted: () => Promise<PostedEntry[]>, appendPosted: (entry: PostedEntry, text: string) => Promise<boolean> }} PostedStore
+ * @typedef {{ listPosted: (from?: string) => Promise<PostedEntry[]>, appendPosted: (entry: PostedEntry, text: string) => Promise<boolean> }} PostedStore
  */
 
 /** @param {string} text */
@@ -83,7 +83,8 @@ export function postedFile(date, p, { n, version, previous, now }) {
 export async function recordPosted(store, slate, { now = new Date() } = {}) {
   /** @type {PostedEntry[]} */
   const added = []
-  let log = await store.listPosted()
+  // Only this day's entries and the newest are needed, not the whole list.
+  let log = await store.listPosted(slate.slateDate)
   for (const p of postings(slate)) {
     const content = contentOf(p)
     for (let attempt = 0; ; attempt++) {
@@ -99,7 +100,7 @@ export async function recordPosted(store, slate, { now = new Date() } = {}) {
       }
       // Another run added one in between: look again.
       if (attempt === 2) throw new Error('the record of posted accumulators keeps changing')
-      log = await store.listPosted()
+      log = await store.listPosted(slate.slateDate)
     }
   }
   return added

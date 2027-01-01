@@ -14,16 +14,20 @@ const made = (/** @type {string} */ date, /** @type {number} */ n, version = 1) 
 const old = made(addDays(today, -40), 1)
 const now = made(today, 2, 2)
 const base = { listDates: vi.fn(async () => []), getSlate: vi.fn(async () => null), ping: vi.fn(async () => true) }
-const app = createApp({ store: { ...base, listPosted: async () => [old.entry, now.entry], getPostedFile: async (h) => (h === now.entry.hash ? now.text : null) }, log: () => {} })
+const listPosted = vi.fn(async (/** @type {string} */ _from) => [old.entry, now.entry])
+const app = createApp({ store: { ...base, listPosted, getPosted: async (h) => [old.entry, now.entry].find((e) => e.hash === h) ?? null, getPostedFile: async (h) => (h === now.entry.hash ? now.text : null) }, log: () => {} })
 
 describe('the fingerprints', () => {
   it('lists the kept days, newest first, and finds an older one by its fingerprint', async () => {
     const { entries } = (await request(app).get('/api/posted').expect(200)).body
     expect(entries.map((/** @type {{ hash: string }} */ e) => e.hash)).toEqual([now.entry.hash])
     expect(entries[0]).not.toHaveProperty('content')
+    // Only the kept days are asked for, and nothing more for one fingerprint (iteration 209).
+    expect(listPosted.mock.calls).toEqual([[addDays(today, -30)]])
     expect((await request(app).get(`/api/posted?fingerprint=${old.entry.hash}`)).body.entries).toHaveLength(1)
     expect((await request(app).get(`/api/posted?fingerprint=${'0'.repeat(64)}`)).body.entries).toEqual([])
     expect((await request(app).get('/api/posted?fingerprint=XYZ')).status).toBe(400)
+    expect(listPosted).toHaveBeenCalledTimes(1)
   })
 
   it('sends the file byte for byte, compressed or not', async () => {

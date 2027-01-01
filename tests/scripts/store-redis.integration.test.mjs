@@ -73,8 +73,16 @@ describe.skipIf(!URL)('the record of posted accumulators over real Redis (iterat
       expect(e.previous).toBe(log[i - 1]?.hash ?? null)
       expect(fingerprint(await store.getPostedFile(e.hash) ?? '')).toBe(e.hash)
       expect(await c.ttl(store.POSTED_FILE(e.hash))).toBeGreaterThan(0)
+      expect(await store.getPosted(e.hash)).toEqual(e)
     }
-    await c.del([store.POSTED_LOG, ...log.map((e) => store.POSTED_FILE(e.hash))])
+    // Entries from before the index: the first look-up fills it. An entry added between two pages moves nothing.
+    await c.del(store.POSTED_INDEX)
+    expect(await store.getPosted('0'.repeat(64))).toBeNull()
+    expect(await c.hLen(store.POSTED_INDEX)).toBe(3)
+    await c.zAdd(store.POSTED_LOG, Array.from({ length: 600 }, (_, i) => ({ score: i + 4, value: JSON.stringify({ ...log[0], n: i + 4, hash: `x${i}` }) })))
+    expect((await store.listPosted()).map((e) => e.n)).toEqual(Array.from({ length: 603 }, (_, i) => i + 1))
+    expect((await store.listPosted('2030-01-01')).map((e) => e.n)).toEqual(Array.from({ length: store.POSTED_PAGE }, (_, i) => i + 604 - store.POSTED_PAGE))
+    await c.del([store.POSTED_LOG, store.POSTED_INDEX, ...log.map((e) => store.POSTED_FILE(e.hash))])
     await store.close()
   })
 })

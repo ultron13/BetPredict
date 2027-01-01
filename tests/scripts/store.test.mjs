@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // In-memory stand-in for the node-redis client: just the commands the store uses.
-const state = vi.hoisted(() => ({ kv: new Map(), zset: new Map(), created: 0, failConnect: false, opts: null }))
+const state = vi.hoisted(() => ({ kv: new Map(), zset: new Map(), hash: new Map(), read: 0, created: 0, failConnect: false, opts: null }))
 
 vi.mock('redis', () => ({
   createClient: (opts) => {
@@ -31,6 +31,7 @@ vi.mock('redis', () => ({
           if (Math.max(0, ...z.values()) !== Number(args[0])) return 0
           state.kv.set(keys[1], { v: args[2], ex: Number(args[3]) })
           state.zset.set(keys[0], z.set(args[1], Number(args[0]) + 1))
+          state.hash.set(keys[2], new Map(state.hash.get(keys[2])).set(args[4], String(Number(args[0]) + 1)))
           return 1
         }
         if (state.kv.get(keys[0])?.v !== args[0]) return 0
@@ -43,7 +44,18 @@ vi.mock('redis', () => ({
       },
       async mGet(keys) { return keys.map((k) => state.kv.get(k)?.v ?? null) },
       async zAdd(k, items) { const z = state.zset.get(k) || new Map(); for (const i of items) z.set(i.value, i.score); state.zset.set(k, z) },
+      async hGet(k, f) { return state.hash.get(k)?.get(f) ?? null },
+      async hLen(k) { return state.hash.get(k)?.size ?? 0 },
+      async hSet(k, o) { state.hash.set(k, new Map([...(state.hash.get(k) ?? []), ...Object.entries(o)])) },
+      async zCard(k) { return state.zset.get(k)?.size ?? 0 },
       async zRange(k, _a, _b, o) {
+        if (o?.BY === 'SCORE') {
+          const at = (/** @type {string} */ v) => (v === '+inf' ? Infinity : v === '-inf' ? -Infinity : Number(v.replace('(', '')))
+          const [lo, hi] = o.REV ? [_b, _a] : [_a, _b]
+          const rows = [...(state.zset.get(k) || new Map())].filter(([, s]) => s >= at(lo) && (hi.startsWith('(') ? s < at(hi) : s <= at(hi))).sort((x, y) => (o.REV ? y[1] - x[1] : x[1] - y[1])).map(([v]) => v).slice(0, o.LIMIT?.count)
+          state.read += rows.length
+          return rows
+        }
         const entries = [...(state.zset.get(k) || new Map())].sort((x, y) => x[1] - y[1]).map(([v]) => v)
         return o?.REV ? entries.reverse() : entries
       },
@@ -64,6 +76,7 @@ beforeEach(async () => {
   await store.close()
   state.kv.clear()
   state.zset.clear()
+  state.hash.clear()
   state.created = 0
   state.failConnect = false
 })
@@ -300,6 +313,29 @@ describe('the record of posted accumulators (iteration 195)', () => {
     expect(await store.getPostedFile('aa')).toBe(text)
     expect(state.kv.get('posted:file:aa').ex).toBe(store.TTL_SECONDS)
     expect(await store.getPostedFile('zz')).toBeNull()
+  })
+  it('reads only the end of a long list, and finds one entry without reading it (iteration 209)', async () => {
+    const year = Array.from({ length: 1000 }, (_, i) => ({ ...entry(i + 1, `h${i + 1}`), date: new Date(Date.UTC(2026, 0, 1 + Math.floor(i / 4))).toISOString().slice(0, 10), recordedAt: new Date(Date.UTC(2026, 0, 1 + Math.floor(i / 4))).toISOString() }))
+    state.zset.set('posted:log', new Map(year.map((e) => [JSON.stringify(e), e.n])))
+    state.read = 0
+    const recent = await store.listPosted('2026-08-20')
+    expect(recent.filter((e) => e.date >= '2026-08-20').map((e) => e.n)).toEqual(year.filter((e) => e.date >= '2026-08-20').map((e) => e.n))
+    expect(state.read).toBe(store.POSTED_PAGE)
+    // A day further back than one page, and everything.
+    expect((await store.listPosted('2026-05-01')).filter((e) => e.date === '2026-05-01')).toHaveLength(4)
+    expect((await store.listPosted()).map((e) => e.n)).toEqual(year.map((e) => e.n))
+    // Recorded before there was an index: filled by the first look-up, then one entry is read.
+    expect((await store.getPosted('h7'))?.n).toBe(7)
+    state.read = 0
+    expect((await store.getPosted('h900'))?.n).toBe(900)
+    expect(await store.getPosted('nope')).toBeNull()
+    expect(state.read).toBe(1)
+    await store.appendPosted(entry(1001, 'new'), 'x')
+    expect((await store.getPosted('new'))?.n).toBe(1001)
+  })
+  it('a record that stopped long ago still gives its newest entry, which the next one follows', async () => {
+    await store.appendPosted(entry(1, 'aa'), 'x')
+    expect((await store.listPosted('2027-06-01')).map((e) => e.hash)).toEqual(['aa'])
   })
   it('refuses an entry whose place is taken, and writes nothing', async () => {
     await store.appendPosted(entry(1, 'aa'), 'x')
