@@ -1120,12 +1120,19 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
 /* c8 ignore start: needs a live Redis (checked by the smoke run in BUILD_STATUS) */
 /** @type {ReturnType<typeof createDb> | undefined} */
 let shared
+/** @type {unknown} the connection `shared` uses */
+let sharedOn
 /** @typedef {ReturnType<typeof createDb>} Db the application database's helpers */
-/** The application database over the shared Redis connection (scripts/lib/store.mjs). */
+/**
+ * The application database over the shared Redis connection (scripts/lib/store.mjs): a new one when that was
+ * replaced. Kept on the first, accounts stayed away for good after an outage that ended it (iteration 205).
+ */
 export async function getDb() {
-  if (!shared) {
-    const { getClient } = await import('./store.mjs')
-    shared = createDb(redisKv(await getClient()))
+  const { getClient } = await import('./store.mjs')
+  const client = await getClient()
+  if (!shared || sharedOn !== client) {
+    shared = createDb(redisKv(client))
+    sharedOn = client
   }
   return shared
 }

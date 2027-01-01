@@ -64,6 +64,18 @@ export const FIRST_CONNECT_RETRIES = 1
 // 21 retries (node-redis counts from 0): the same reconnect schedule as before V-8.
 export const RECONNECT_RETRIES = 21
 export const CONNECT_TIMEOUT_MS = 5000
+// How long a command may go unanswered (iteration 205). A Redis that froze but held its connections left every
+// request waiting for good. Generous: the largest read, a month of slates, is about 1 MB.
+export const COMMAND_TIMEOUT_MS = 10_000
+const GRACE_MS = 250
+/** After a limit passed, no new connection is tried for this long: a page's next steps fail at once instead of each waiting. */
+export const AWAY_MS = 5000
+let awayUntil = 0
+/** @param {Record<string, unknown>} [more] */
+function noAnswer(more) {
+  awayUntil = Date.now() + AWAY_MS
+  logger('error', 'redis_no_answer', { ms: COMMAND_TIMEOUT_MS, ...more })
+}
 
 /**
  * Options for the shared client. `rediss://` URLs connect over TLS (node-redis reads the scheme).
@@ -86,6 +98,51 @@ export function clientOptions(url, state) {
 }
 
 /**
+ * Calls `late` after `ms`, unless the returned function is called first. In two steps: after a long computation,
+ * or when a suspended Vercel Function wakes, an expired timer runs before an answer that has already arrived is
+ * read. The second, short wait lets it be read.
+ * @param {number} ms @param {() => void} late
+ */
+function deadline(ms, late) {
+  let t = setTimeout(() => { t = setTimeout(late, GRACE_MS) }, ms)
+  return () => clearTimeout(t)
+}
+
+/**
+ * The client with a time limit on every command. When one passes, the connection is closed: Redis answers in
+ * order, so nothing sent after it would be answered either, and the next `getClient` connects afresh. As with any
+ * lost connection, a write that timed out may still have been made.
+ * @param {RedisClient} c @param {number} [ms] @returns {RedisClient}
+ */
+export function withCommandLimit(c, ms = COMMAND_TIMEOUT_MS) {
+  /** @param {Promise<unknown>} p */
+  const limited = (p) => new Promise((resolve, reject) => {
+    const stop = deadline(ms, () => {
+      reject(new Error(`redis: no answer in ${ms} ms`))
+      if (!c.isOpen) return // another command's limit closed it
+      noAnswer({ ms })
+      c.disconnect().catch(() => {}) // the other commands waiting on it fail now
+    })
+    p.then(resolve, reject).finally(stop)
+  })
+  /** @param {object} target @returns {object} */
+  const wrap = (target) => new Proxy(target, {
+    get(t, name, self) {
+      const v = Reflect.get(t, name, t)
+      if (typeof v !== 'function') return v
+      return (/** @type {unknown[]} */ ...args) => {
+        // An iterator sends its commands through `this`: the proxy, so that each has its own limit.
+        const r = Reflect.apply(v, /Iterator$/.test(String(name)) ? self : t, args)
+        if (r instanceof Promise) return name === 'disconnect' ? r : limited(r)
+        if (r === t) return self // chained: multi().set().exec()
+        return name === 'multi' ? wrap(r) : r
+      }
+    },
+  })
+  return /** @type {RedisClient} */ (wrap(c))
+}
+
+/**
  * Shared connection, one per process (one per Vercel Function instance). Concurrent callers
  * share one in-flight connect (no duplicate clients). Commands fail fast while disconnected
  * (no offline queue) so health checks and requests return errors instead of hanging.
@@ -93,12 +150,29 @@ export function clientOptions(url, state) {
 export async function getClient() {
   if (client?.isOpen) return client
   if (connecting) return connecting
+  if (Date.now() < awayUntil) throw new Error('redis: no answer a moment ago')
   const state = { connected: false }
   const c = createClient(clientOptions(redisUrl(), state))
   c.on('error', (/** @type {Error} */ e) => logger('error', 'redis_error', { error: e.message }))
+  // node-redis limits the connection itself, not the greeting after it (SELECT, AUTH), on a reconnect too.
+  let stop = () => {}
+  c.on('connect', () => {
+    stop()
+    stop = deadline(COMMAND_TIMEOUT_MS, () => {
+      noAnswer({ connecting: true })
+      c.disconnect().catch(() => {})
+    })
+  })
+  for (const over of ['ready', 'error', 'end']) c.on(over, () => stop())
   connecting = c
     .connect()
-    .then(() => { state.connected = true; client = c; return c })
+    .then(() => {
+      // Closed by the limit above: node-redis ends the attempt without an error.
+      if (!c.isOpen) throw new Error(`redis: no answer in ${COMMAND_TIMEOUT_MS} ms`)
+      state.connected = true
+      client = withCommandLimit(c)
+      return client
+    })
     .catch(async (e) => {
       // Stop the failed client's own retries; the caller sees the connection error, not this.
       try { await c.disconnect() } catch { /* already closed */ }

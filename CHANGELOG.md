@@ -18,6 +18,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- A database that stops answering no longer leaves pages loading for good: they wait 10 seconds at most, then say so.
+- Accounts come back by themselves after a long database outage. They stayed away until the server was restarted.
 - Conditions written as a title, such as "Arsenal Avoid Defeat" or "Arsenal Loses", are void. They were graded as a plain win.
 - A database that stops answering no longer leaves signed-in people waiting for good: after 6 seconds they are told.
 - Visitors without an account are no longer told that "your account" could not be reached when they are offline.

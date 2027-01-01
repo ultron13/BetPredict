@@ -1561,6 +1561,16 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **A time limit on every database command (iteration 205, 2027-01-01).** Measured with a frozen Redis (`SIGSTOP`): a request
+  waited for good. `store.mjs` `withCommandLimit` wraps the shared client, so every command, transaction and scan has 10 s; the
+  greeting after a connect (SELECT, AUTH), which node-redis does not limit, has the same. When a limit passes, the connection is closed
+  (Redis answers in order), the error reads as a 503, `redis_no_answer` is logged, and for 5 s no new connection is tried:
+  without that pause a page waited once per step (35 s measured; 7 ms after the first wait with it). A second, short timer lets an answer
+  that arrived during a long computation still count.
+  - **Found on the way: accounts never recovered once the shared connection had ended** (about a minute of outage): `getDb` kept the
+    first client. It now follows the current one.
+  - Tests: `tests/scripts/store-silent.test.mjs`, a stand-in server that goes silent. Left: a write that timed out may still have been
+    made, as with any lost connection; `redis-dump.mjs` has its own connection, run by hand, with no limit.
 - [x] **Review of iterations 200 to 203 (iteration 204, 2027-01-01).** Read line by line, each suspicion tried. Fixed:
   - **Grading still leaned on a list of refused conditions** (200): a capital was enough to make a word part of a team's name,
     so "Arsenal Avoid Defeat" and "Arsenal Loses" were graded as a win. Now a bare name may add only club words; only
@@ -1571,7 +1581,7 @@ running fully in production. Not out of scope; not to be started early.
     signed in is now asked for 6 seconds at most, then it is a 503 (or, for `/data`, the public file). `LOADING` is a 503 too.
   - **Offline visitors without an account were told "your account could not be reached"** (201). The wording now fits both.
   - Left: an odd word before "to win" in full ("Arsenal Trophy to win") still reads as part of the name; no stored pick has one.
-    The main script is within a few bytes of its budget. A hung Redis still holds requests that need no account (`/api/slate`), as it did before: `store.mjs` has no time limit on a
+    The main script is within a few bytes of its budget. (Fixed in 205:) a hung Redis still holds requests that need no account (`/api/slate`), as it did before: `store.mjs` has no time limit on a
     command. And a monthly limit set while signed out is hidden when the account check fails, since it may not be this person's.
 - [x] **The last two findings of the release audit (iteration 203, 2027-01-01).**
   - **An impossible football score was accepted** (200-0): one limit, 999, served every sport. Each now has its own

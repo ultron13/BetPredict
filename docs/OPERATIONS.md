@@ -148,7 +148,8 @@ means credential stuffing; one `ip` across many requests means one source guessi
 
 - **A user reports an error.** Every response carries `X-Request-Id`; 500 bodies return it as
   `requestId`. Search the logs for it: the `request` and `request_failed` lines share it.
-- **`/api/health` is 503 / `bp_store_up` is 0.** Redis is down or slow. Check `docker ps`,
+- **`/api/health` is 503 / `bp_store_up` is 0.** Redis is down or slow. `redis_no_answer` in the log: it
+  held its connections but did not answer a command in 10 s; the app closed the connection and tries again after 5 s. Check `docker ps`,
   `docker logs betpredict-redis` (or `docker compose logs redis`), and disk space (AOF growth).
   The site keeps working from its static snapshots (`public/data/*.json`) for reading; sign-in
   and saved bets need Redis.
