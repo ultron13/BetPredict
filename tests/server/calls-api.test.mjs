@@ -96,6 +96,11 @@ describe('/api/calls', () => {
     expect(calls.map((c) => [c.matchId, c.p.away, c.outcome])).toEqual([['ars-che', 20, 'draw'], ['lee-hul', 20, undefined]])
   })
 
+  it('does not say calls were taken when the account went at that moment (iteration 212)', async () => {
+    db.updateCalls = async () => null
+    for (const res of [await ann.add([before()]), await ann.post(call()), await ann.del()]) expect(res.status).toBe(401)
+  })
+
   it('keeps two changes made at once, on two server processes', async () => {
     const db2 = createDb(kv, { log: { warn: () => {} } })
     const named = (i) => ({ ...call({ matchId: `m${i}`, home: `Xteam${i}`, away: `Yteam${i}` }), at: new Date().toISOString() })

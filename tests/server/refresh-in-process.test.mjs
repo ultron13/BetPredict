@@ -12,6 +12,7 @@ const runBackup = vi.fn(async () => ({ status: 'ok' }))
 vi.mock('../../server/backup.mjs', () => ({ runBackup }))
 
 const { createRefresher, IN_PROCESS_STEPS, STEPS } = await import('../../server/refresh.mjs')
+const { CRON_TASKS } = await import('../../server/cron.mjs')
 const store = await import('../../scripts/lib/store.mjs')
 
 beforeEach(() => { fetchRun.mockClear(); settleRun.mockClear() })
@@ -45,6 +46,17 @@ describe('V-3 in-process refresh steps', () => {
     await vi.waitFor(() => expect(release).toBeTypeOf('function'))
     release()
     expect(await run.done).toMatchObject({ exitCode: 1, error: 'plain string' })
+  })
+
+  it('a step this server does not have fails the run: nothing may look done that was not (iteration 212)', async () => {
+    const settle = vi.fn(async () => {})
+    const last = await createRefresher({ steps: { settle } }).start('cron', ['nope', 'settle']).done
+    expect(last).toMatchObject({ exitCode: -1, error: 'this server has no step "nope"', steps: [{ name: 'nope', exitCode: -1 }] })
+    expect(settle).not.toHaveBeenCalled()
+  })
+
+  it('every task a server of our own is asked for has a step there too (iteration 212)', () => {
+    for (const t of CRON_TASKS) expect(STEPS, t).toHaveProperty(t)
   })
 
   it('the container steps are still child-process arguments', () => {

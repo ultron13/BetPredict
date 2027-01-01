@@ -61,6 +61,15 @@ describe('the daily results of saved calls', () => {
     expect((await db.getCalls(bad))[0].outcome).toBe('home')
   })
 
+  it('an account whose calls cannot be read through does not stop the rest (iteration 212)', async () => {
+    const ok = await join('ok', [call()])
+    const broken = [call()]
+    Object.defineProperty(broken[0], 'matchId', { get() { throw new Error('odd data') } })
+    const odd = { ...db, eachCalls: async function* () { yield { userId: 'odd', calls: broken }; yield* db.eachCalls() } }
+    expect(await settleAccountCalls(odd, [done()], { now: NOON })).toMatchObject({ updated: 1, failed: 1, done: false })
+    expect((await db.getCalls(ok))[0].outcome).toBe('home')
+  })
+
   it('a call changed between the read and the write stays changed', async () => {
     const id = await join('ann', [call()])
     const racing = { ...db, updateCalls: async (/** @type {string} */ u, /** @type {Parameters<typeof db.updateCalls>[1]} */ fn) => {

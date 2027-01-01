@@ -29,6 +29,9 @@ export function callsRouter({ getDb, requireUser, loadSlates, log = () => {} }) 
   const settled = async (calls) => settleCalls(calls, /** @type {Parameters<typeof settleCalls>[1]} */ (await loadSlates()))
   const bad = (/** @type {import('express').Response} */ res, /** @type {string} */ message) => res.status(400).json({ error: 'invalid_request', message })
 
+  /** `calls`: null when the account was deleted at that moment, so nothing was saved. @param {import('express').Response} res @param {Call[] | null} calls */
+  const answer = (res, calls) => (calls ? res.json({ calls }) : res.status(401).json({ error: 'unauthenticated', message: 'Sign in to continue.' }))
+
   r.get('/', route(async (req, res) => {
     const db = await getDb()
     const calls = await db.getCalls(uid(req))
@@ -51,24 +54,24 @@ export function callsRouter({ getDb, requireUser, loadSlates, log = () => {} }) 
     const [call] = cleanCalls([{ ...(raw && typeof raw === 'object' ? raw : {}), at: new Date().toISOString(), outcome: undefined, score: undefined }])
     if (!call) return bad(res, 'call must name a match and its kick-off, and give whole chances that add up to 100')
     if (!(Date.parse(call.kickoffUtc) > Date.now())) return res.status(409).json({ error: 'started', message: 'This match has started, so calls are closed.' })
-    res.json({ calls: await (await getDb()).updateCalls(uid(req), (list) => withCall(list, call)) ?? [] })
+    answer(res, await (await getDb()).updateCalls(uid(req), (list) => withCall(list, call)))
   }))
 
   r.post('/import', route(async (req, res) => {
     const raw = req.body?.calls
     if (!Array.isArray(raw) || raw.length > MAX_CALLS) return bad(res, `calls must be an array of at most ${MAX_CALLS}`)
     const calls = cleanCalls(raw)
-    res.json({ calls: await (await getDb()).updateCalls(uid(req), (list) => mergeCalls(list, calls)) ?? [] })
+    answer(res, await (await getDb()).updateCalls(uid(req), (list) => mergeCalls(list, calls)))
   }))
 
   r.delete('/', route(async (req, res) => {
-    res.json({ calls: await (await getDb()).updateCalls(uid(req), () => []) ?? [] })
+    answer(res, await (await getDb()).updateCalls(uid(req), () => []))
   }))
 
   r.delete('/:date/:sport/:matchId', route(async (req, res) => {
     const { date, sport, matchId } = req.params
     const key = callKey({ date: String(date), sport: String(sport), matchId: String(matchId) })
-    res.json({ calls: await (await getDb()).updateCalls(uid(req), (list) => (list.some((c) => callKey(c) === key) ? list.filter((c) => callKey(c) !== key) : list)) ?? [] })
+    answer(res, await (await getDb()).updateCalls(uid(req), (list) => (list.some((c) => callKey(c) === key) ? list.filter((c) => callKey(c) !== key) : list)))
   }))
   return r
 }

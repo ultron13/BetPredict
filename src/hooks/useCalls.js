@@ -28,7 +28,8 @@ let last = Promise.resolve()
 /** @param {string} userId @param {string} method @param {string} [path] @param {unknown} [body] @returns {Promise<void>} */
 function ask(userId, method, path = '', body = undefined) {
   const run = last.then(async () => {
-    if (account.userId !== userId) return // signed out, or somebody else signed in, while it waited
+    // Not sent, so nobody may take it for done: calls being moved would be gone from both places (iteration 212).
+    if (account.userId !== userId) throw new Error('you are no longer signed in.')
     const calls = cleanCalls((await apiCall(method, `/api/calls${path}`, body))?.calls)
     if (account.userId === userId) show({ userId, calls, error: '', at: Date.now() })
   })

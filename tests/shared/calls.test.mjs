@@ -1,6 +1,6 @@
 // Iteration 207: the reader's own chances for a match, and how they turned out.
 import { describe, it, expect } from 'vitest'
-import { MAX_CALLS, RESULT_DAYS, callOutcomes, callReport, cleanCalls, datesToCheck, favourite, miss, parseChances, sameGame, settleCalls, wholeChances, withCall } from '../../shared/calls.mjs'
+import { MAX_CALLS, RESULT_DAYS, callOutcomes, callReport, cleanCalls, datesToCheck, favourite, mergeCalls, miss, parseChances, sameGame, settleCalls, wholeChances, withCall } from '../../shared/calls.mjs'
 import { RETAIN_DAYS } from '../../scripts/lib/store.mjs'
 
 /** @typedef {import('../../shared/calls.mjs').Call} Call */
@@ -123,5 +123,25 @@ describe('the report', () => {
   })
   it('has nothing to say without results', () => {
     expect(callReport([call()])).toMatchObject({ n: 0, miss: null, even: null, market: null, bands: [] })
+  })
+})
+
+describe('two lists put together (iteration 212)', () => {
+  it('gives the same as comparing each call with every other, whatever the order, spelling or day', () => {
+    const teams = ['Leeds United', 'Leeds', 'Hull City', 'Hull', 'Manchester United', 'Manchester City', 'Athletic Bilbao B', 'Athletic Club', 'Wolves', 'Wolverhampton Wanderers', 'Lazio Women', 'Lazio', '東京']
+    let s = 7
+    const pick = (/** @type {number} */ n) => (s = (s * 48271) % 2147483647) % n
+    const some = (/** @type {number} */ n, /** @type {string} */ id) => Array.from({ length: n }, (_, i) => call({
+      matchId: `${id}${i}`, sport: pick(4) ? 'football' : 'tennis', home: teams[pick(teams.length)], away: teams[pick(teams.length)],
+      kickoffUtc: new Date(BEFORE + pick(200) * 3_600_000).toISOString(), at: new Date(BEFORE - pick(1e6) * 1000).toISOString(),
+    }))
+    for (let round = 0; round < 30; round++) {
+      const mine = some(40, 'a')
+      const more = [...some(40, 'b'), mine[3]]
+      /** @type {Call[]} */
+      const plain = []
+      for (const c of more) if (![...mine, ...plain].some((x) => sameGame(x, c))) plain.push(c)
+      expect(new Set(mergeCalls(mine, more))).toEqual(new Set([...mine, ...plain]))
+    }
   })
 })

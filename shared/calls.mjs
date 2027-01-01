@@ -3,7 +3,7 @@
 // points, prizes, streaks or ranking, and nothing here suggests a bet (betpredict-data-rules).
 import { asLegSaw, matchById } from './slip.mjs'
 import { addDays } from './dates.mjs'
-import { sameFixture } from './identity.mjs'
+import { sameFixture, teamKey } from './identity.mjs'
 import { brier } from './metrics.mjs'
 
 /** @typedef {'home' | 'draw' | 'away'} CallOutcome */
@@ -29,6 +29,9 @@ export const callKeys = (p) => (p.draw == null ? ['home', 'away'] : ['home', 'dr
 export const callKey = (c) => `${c.date}|${c.sport}|${c.matchId}`
 
 const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+/** Games near in time with a word in common that `mergeCalls` compares one with. */
+const MAX_ALIKE = 50
 /**
  * Whether two entries are one game, and if so whether they list the teams the same way. A game can be on two days'
  * lists, and a source can rename it between two fetches: each would have been called, and counted, again. A team
@@ -125,9 +128,34 @@ export function withCall(list, call, now = Date.now()) {
  * @param {Call[]} list @param {Call[]} more
  */
 export function mergeCalls(list, more) {
+  // Names that are one team share a word, so only calls sharing one, close in time, are compared in full: 500
+  // against 500 took up to 4 seconds, which held up everybody else on the server (iteration 212).
+  /** @type {Set<string>} */
+  const keys = new Set()
+  /** @type {Map<string, Array<{ c: Call, at: number }>>} by sport and word */
+  const byWord = new Map()
+  const words = (/** @type {string[]} */ ...names) => new Set(names.flatMap((n) => teamKey(n).split(' ')))
+  const note = (/** @type {Call} */ c) => {
+    keys.add(callKey(c))
+    for (const w of words(c.home, c.away)) {
+      const at = Date.parse(c.kickoffUtc)
+      const k = `${c.sport}|${w}`
+      const held = byWord.get(k)
+      if (held) held.push({ c, at })
+      else byWord.set(k, [{ c, at }])
+    }
+  }
+  const has = (/** @type {Call} */ c) => {
+    if (keys.has(callKey(c))) return true
+    const at = Date.parse(c.kickoffUtc)
+    const near = new Set([...words(c.home)].flatMap((w) => (byWord.get(`${c.sport}|${w}`) ?? []).filter((x) => Math.abs(x.at - at) <= DAY).map((x) => x.c)))
+    // Nobody calls that many games of one name in a day; a made-up list must not cost more.
+    return [...near].slice(0, MAX_ALIKE).some((x) => sameGame(x, c))
+  }
+  list.forEach(note)
   /** @type {Call[]} */
   const added = []
-  for (const c of more) if (![...list, ...added].some((x) => sameGame(x, c))) added.push(c)
+  for (const c of more) if (!has(c)) { added.push(c); note(c) }
   return added.length ? [...list, ...added].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(-MAX_CALLS) : list
 }
 

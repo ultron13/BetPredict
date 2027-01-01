@@ -11,9 +11,12 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts')
+/** @type {Record<string, Step>} */
 export const STEPS = {
   fetch: [join(SCRIPTS, 'fetch-predictions.mjs')],
   settle: [join(SCRIPTS, 'settle.mjs')],
+  // Small enough for this process, and it had no step here at all until iteration 212.
+  accounts: () => IN_PROCESS_STEPS.accounts(),
 }
 export const FULL_RUN = ['fetch', 'settle']
 
@@ -75,6 +78,10 @@ export function createRefresher({
   /** @type {LastRun | null} */
   let last = null
 
+  // Left out without a word, such a step looked done: the daily account job on our own server did (iteration 212).
+  /** @param {string} name @returns {Step} */
+  const missing = (name) => () => Promise.reject(Object.assign(new Error(`this server has no step "${name}"`), { exitCode: -1 }))
+
   // One step: a function runs in this process (IN_PROCESS_STEPS), anything else is the
   // arguments of a child process. Resolves to { exitCode, error? }; never rejects.
   /** @type {(step: Step) => Promise<StepOutcome>} */
@@ -85,7 +92,7 @@ export function createRefresher({
       await fn()
       return { exitCode: 0 }
     } catch (e) {
-      return { exitCode: 1, error: e instanceof Error ? e.message : String(e) }
+      return { exitCode: Number(/** @type {{ exitCode?: unknown } | null} */ (e)?.exitCode) || 1, error: e instanceof Error ? e.message : String(e) }
     }
   }
   /** @type {(stepArgs: string[]) => Promise<StepOutcome>} */
@@ -121,7 +128,7 @@ export function createRefresher({
     start(by, names = FULL_RUN) {
       if (current) return null
       /** @type {Array<[string, Step]>} */
-      const plan = args ? [['custom', args]] : names.filter((n) => steps[n]).map((n) => [n, steps[n]])
+      const plan = args ? [['custom', args]] : names.map((n) => [n, steps[n] ?? missing(n)])
       const startedAt = now().toISOString()
       current = { startedAt, by: by ?? null, pid: null, steps: plan.map(([n]) => n) }
       const run = current

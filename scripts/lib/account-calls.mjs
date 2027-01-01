@@ -26,8 +26,8 @@ export async function settleAccountCalls(db, slates, { now = () => new Date(), b
     // Those already filled in are quick to pass, so the next run gets further.
     if (now().getTime() - start >= budgetMs) { out.done = false; break }
     out.accounts++
-    if (settleCalls(calls, days) === calls) continue
     try {
+      if (settleCalls(calls, days) === calls) continue
       // From the list as it is at that moment: one made meanwhile stays.
       if (await db.updateCalls(userId, (list) => settleCalls(list, days))) out.updated++
     } catch {

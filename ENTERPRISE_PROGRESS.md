@@ -146,7 +146,6 @@ use (3.1); production's Redis keeps nothing across a restart, breaks included (3
 
 | Item | From |
 |---|---|
-| On a self-hosted server `POST /api/cron/accounts` answers ok and does nothing: `STEPS` in `server/refresh.mjs` has no such step, only the in-process list for Vercel has (read, not run). It matters once `UNUSED_ACCOUNT_MONTHS` is set | iteration 211 |
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
@@ -1561,6 +1560,15 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Review of iterations 209 to 211, and the clean-up job (iteration 212, 2027-01-01).** Five faults fixed, each with a test:
+  - On a self-hosted server the daily account job answered ok and did nothing: it had no such step, and a step that is missing
+    was left out without a word. It has the step now, and a missing one fails the run.
+  - Moving calls into the account removed them from the browser even when they were never sent, because the sign-in had ended
+    while an earlier request was under way. The same when the account was deleted at that moment (now 401).
+  - Moving 500 calls into a list of 500 held the server up for 0.6 s, or 4 s with long made-up names; now 0.01 s and 0.3 s, with
+    the same result as the full comparison (a test compares the two).
+  - An error while reading one account's calls would have ended the daily results for those after it. None was found that does it.
+  - No fault found in the record of posted accumulators (209).
 - [x] **Results for saved calls every day (iteration 211, 2027-01-01; debt of 210).** Calls nobody opened within 31 days lost their
   results. The settle run now adds them for every account once a local day (`scripts/lib/account-calls.mjs`), on Vercel and
   self-hosted alike, from the match lists it has just graded.

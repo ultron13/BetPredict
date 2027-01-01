@@ -224,6 +224,21 @@ describe('signed in (iteration 210)', () => {
     expect(screen.getByRole('table', { name: 'Your calls' })).toBeInTheDocument()
     expect(stored()).toEqual([])
   })
+  it('keeps them here when the sign-in ends before they are sent (iteration 212)', async () => {
+    const api = server([])
+    otherTab([given()])
+    const { rerender } = render(as(api.id, <><Calls />{box()}</>))
+    const move = await screen.findByRole('button', { name: 'Move to my account' })
+    let answer = () => {}
+    vi.stubGlobal('fetch', vi.fn((path) => new Promise((res) => { if (path === '/api/calls') answer = () => res(new Response(JSON.stringify({ calls: [] }))) })))
+    await userEvent.click(screen.getByRole('button', { name: 'Give your own chances' }))
+    await userEvent.keyboard('60{Tab}25{Enter}') // still on its way, so the move waits
+    await userEvent.click(move)
+    rerender(as(null, <Calls />))
+    await act(async () => { answer(); await new Promise((r) => { setTimeout(r, 20) }) })
+    expect(vi.mocked(fetch).mock.calls.filter(([path]) => String(path).startsWith('/api/calls'))).toHaveLength(1)
+    expect(stored()).toHaveLength(1)
+  })
   it('says so when accounts cannot be reached, and keeps calls in the browser meanwhile', () => {
     otherTab([given()])
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
