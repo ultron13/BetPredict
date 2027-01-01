@@ -12,7 +12,16 @@ import { BREAK_EVENT } from '../lib/api.js'
 export const AuthContext = createContext(/** @type {AuthState | null} */ (null))
 export const useAuth = () => useContext(AuthContext)
 
+/**
+ * Whether the account's saved accumulators are missing because the server did not answer, so an empty list
+ * must not read as "none" (iteration 201).
+ * @param {{ sync?: { status: string } | null } | null | undefined} slip
+ */
+export const useAccountAway = (slip) => Boolean(useAuth()?.unreachable) || slip?.sync?.status === 'error'
+
 export const BREAK_KEY = 'betpredict.break'
+/** How often an account that could not be reached is asked for again. */
+const RETRY_MS = 30_000
 /** The break this browser last knew of, while it still runs. */
 function storedBreak() {
   try {
@@ -28,7 +37,7 @@ export function useAuthState() {
   // own value, the later one, applies from the next load).
   // The remembered break holds from the first paint: with a slow answer the matches showed until it
   // came (iteration 149). An answer that there is none lifts it.
-  const [state, setState] = useState(() => /** @type {{ status: string, available: boolean, user: AuthUser | null, breakUntil: string | null }} */ ({ status: 'loading', available: false, user: null, breakUntil: storedBreak() }))
+  const [state, setState] = useState(() => /** @type {{ status: string, available: boolean, unreachable?: boolean, user: AuthUser | null, breakUntil: string | null }} */ ({ status: 'loading', available: false, user: null, breakUntil: storedBreak() }))
   // Raised to ask the server again: a break started in another tab or on another device (iteration 190).
   const [asked, setAsked] = useState(0)
   const recheck = useCallback(() => setAsked((n) => n + 1), [])
@@ -38,10 +47,17 @@ export function useAuthState() {
       if (ctrl.signal.aborted) return
       // The server cannot be asked (offline, or down): saved matches must not get round a break (iteration 148).
       // Asked again without an answer: what is known stands (iteration 198).
-      setState((s) => (s.available && !r.available ? s : { status: 'ready', available: r.available, user: r.user ?? null, breakUntil: r.available ? r.breakUntil ?? null : storedBreak() }))
+      setState((s) => (s.available && !r.available ? s : { status: 'ready', available: r.available, unreachable: Boolean(r.unreachable), user: r.user ?? null, breakUntil: r.available ? r.breakUntil ?? null : storedBreak() }))
     })
     return () => ctrl.abort()
   }, [asked])
+  // Not known to be signed out: asked again until the server answers (iteration 201).
+  useEffect(() => {
+    if (!state.unreachable) return undefined
+    const t = setInterval(() => { if (!document.hidden) recheck() }, RETRY_MS)
+    window.addEventListener('online', recheck)
+    return () => { clearInterval(t); window.removeEventListener('online', recheck) }
+  }, [state.unreachable, recheck])
   const onBreak = state.user?.excludedUntil ?? state.breakUntil
   // Any request refused for a break this tab does not know of, or one another tab noted down.
   const knowsNone = state.status === 'ready' && !onBreak

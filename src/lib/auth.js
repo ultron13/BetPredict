@@ -55,20 +55,22 @@ const post = (/** @type {string} */ path, /** @type {Record<string, unknown> | u
  * { available: false } when the account service cannot be reached (static hosting,
  * API down), in which case the UI hides account features. `breakUntil`: a self-exclusion
  * break this browser carries while signed out (server/auth.mjs BREAK_COOKIE).
+ * `unreachable`: there are accounts, but the server could not answer, so who is signed in is not known.
  * @param {{ signal?: AbortSignal }} [opts]
- * @returns {Promise<{ available: boolean, user?: AuthUser | null, breakUntil?: string | null }>}
+ * @returns {Promise<{ available: boolean, unreachable?: boolean, user?: AuthUser | null, breakUntil?: string | null }>}
  */
 export async function fetchMe({ signal } = {}) {
   try {
     // /session answers 200 with user null when signed out (no failed request in the console).
     const res = await fetch('/api/auth/session', { signal, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
     if (res.status === 401) return { available: true, user: null }
+    if (res.status >= 500 || res.status === 429) return { available: false, unreachable: true }
     const type = res.headers.get('content-type') || ''
     if (!res.ok || !type.includes('json')) return { available: false }
     const data = await res.json()
     return { available: true, user: data.user ?? null, breakUntil: typeof data.breakUntil === 'string' ? data.breakUntil : null }
   } catch {
-    return { available: false }
+    return { available: false, unreachable: true }
   }
 }
 

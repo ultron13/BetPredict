@@ -21,5 +21,5 @@ export function useSpendLimit() {
     else store.set('remove' in change || !local ? null : { ...local, reviewedAt: new Date().toISOString() })
   }
   // Until the account is known, neither: this browser's limit may not be this person's.
-  return { ready: !auth || auth.status !== 'loading', signedIn: Boolean(user), limit: user ? readLimit(user.spendLimit) : local, save }
+  return { ready: !auth || (auth.status !== 'loading' && !auth.unreachable), signedIn: Boolean(user), limit: user ? readLimit(user.spendLimit) : local, save }
 }

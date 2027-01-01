@@ -70,6 +70,7 @@ export const BROWSER_ITEMS = [
   { name: 'bp-files-*', kind: 'storage', when: 'You open the site', why: 'Holds the site\'s own files, so it opens without a connection', until: 'The site is updated, or you clear it' },
   { name: 'betpredict.slip.v1', kind: 'storage', when: 'You open the site', why: 'Holds the accumulator you are building', until: 'You clear it' },
   { name: 'betpredict.saved.v1', kind: 'storage', when: 'You open the site', why: 'Holds the accumulators you save while signed out', until: 'You clear it' },
+  { name: 'betpredict.away', kind: 'storage', when: 'You save an accumulator while your account cannot be reached', why: 'Lets us offer it to your account afterwards', until: 'You answer that offer, or clear it' },
   { name: 'betpredict.seen.v1', kind: 'storage', when: 'One of your bets is settled', why: 'Avoids showing the same result notice twice', until: 'You clear it' },
   { name: 'betpredict.conversation.*', kind: 'storage', when: 'You use the assistant while signed in', why: 'Reopens your conversation after a reload', until: 'You start a new conversation or clear it' },
   { name: 'betpredict.imported.*', kind: 'storage', when: 'You answer the offer to copy this browser\'s accumulators to your account', why: 'Avoids asking again', until: 'You clear it' },

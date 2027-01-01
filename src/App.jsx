@@ -281,7 +281,7 @@ export default function App() {
   const authApi = useAuthState()
   // A page that does not refresh still learns of a break started on another device (iteration 198).
   useAutoRefresh(authApi.recheck, { off: !still })
-  const slipApi = useSlipState({ user: authApi.user })
+  const slipApi = useSlipState({ user: authApi.user, unreachable: authApi.unreachable })
   const age = useContext(AgeContext)
   // Pages behind a role are listed only for it (features.admin, like features.assistant).
   const allowed = useMemo(() => ({ ...features, admin: authApi.user?.role === 'admin' }), [features, authApi.user?.role])

@@ -32,6 +32,16 @@ export const MAX_SAVED = 200
 export const MAX_SAVED_ACCOUNT = 200
 /** localStorage flag: this user's browser items were imported or the offer dismissed. */
 export const importedKey = (/** @type {string} */ userId) => `betpredict.imported.${userId}`
+/** localStorage: ids saved here while the account could not be reached, so they are offered to it later. */
+export const AWAY_KEY = 'betpredict.away'
+const awayIds = () => { const v = read(AWAY_KEY); return new Set(Array.isArray(v) ? v : []) }
+/** What this browser holds for the account: all of it once, then only what an outage kept from it. */
+const forImport = (/** @type {string} */ userId) => {
+  let asked = false
+  try { asked = window.localStorage.getItem(importedKey(userId)) != null } catch { /* treat as not asked */ }
+  const away = asked ? awayIds() : null
+  return savedFromStorage(read(SAVED_KEY)).filter((s) => s.legs.length && (!away || away.has(s.id)))
+}
 const UNDO_DEPTH = 20
 
 export const SlipContext = createContext(/** @type {SlipState | null} */ (null))
@@ -101,7 +111,7 @@ export function capSaved(list, cap) {
 }
 
 /** @param {unknown} raw @returns {Saved[]} */
-function savedFromStorage(raw) {
+export function savedFromStorage(raw) {
   return (Array.isArray(raw) ? raw : []).slice(0, MAX_SAVED).flatMap((/** @type {Record<string, unknown> | null} */ s) => {
     if (!s || typeof s.id !== 'string') return []
     return [{
@@ -144,35 +154,12 @@ const SETTLE_MS = 10_000
 /** @type {Slip} */
 export const EMPTY_SLIP = { legs: [], stake: null, currency: '', id: null, name: '' }
 
-export const BACKUP_APP = 'betpredict'
-export const BACKUP_VERSION = 1
-export const MAX_BACKUP_BYTES = 1_000_000
-
-/** A downloadable backup of the saved accumulators (including tracked bets). @param {Saved[]} saved */
-export function backupJson(saved, now = new Date()) {
-  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now.toISOString(), saved }, null, 2)
-}
-
-/**
- * Read a backup file's text. Every entry is validated the same way as stored data;
- * anything malformed is dropped. Throws an Error with a user-facing message.
- * @param {unknown} text
- */
-export function parseBackup(text) {
-  if (typeof text !== 'string' || text.length > MAX_BACKUP_BYTES) throw new Error('The file is too large to be a BetPredict backup.')
-  let data
-  try { data = JSON.parse(text.replace(/^\ufeff/, '')) } catch { throw new Error('This is not a BetPredict backup file.') }
-  if (data?.app !== BACKUP_APP || !Array.isArray(data.saved)) throw new Error('The file is not a BetPredict backup.')
-  if (data.version !== BACKUP_VERSION) throw new Error(`Backup version ${data.version} is not supported.`)
-  // `beyond`: entries past the first MAX_SAVED, which are not read (the message says so).
-  return { entries: savedFromStorage(data.saved), skipped: Math.max(0, Math.min(data.saved.length, MAX_SAVED) - savedFromStorage(data.saved).length), beyond: Math.max(0, data.saved.length - MAX_SAVED) }
-}
-
 /**
  * State and actions for the slip. Provide the result through SlipContext.
- * @param {{ user?: { id: string } | null, remote?: Remote }} [options]
+ * `unreachable`: the server could not say who is signed in (useAuth.js).
+ * @param {{ user?: { id: string } | null, remote?: Remote, unreachable?: boolean }} [options]
  */
-export function useSlipState({ user = null, remote = remoteAccumulators } = {}) {
+export function useSlipState({ user = null, remote = remoteAccumulators, unreachable = false } = {}) {
   const [slip, setSlip] = useState(() => fromStorage(read(SLIP_KEY)))
   const [saved, setSaved] = useState(/** @returns {Saved[]} */ () => (user ? [] : savedFromStorage(read(SAVED_KEY))))
   const [undoCount, setUndoCount] = useState(0)
@@ -228,6 +215,15 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
 
   useEffect(() => write(SLIP_KEY, slip), [slip])
   useEffect(() => { if (!userId) write(SAVED_KEY, saved) }, [saved, userId])
+  // Tracked during an outage (iteration 201): noted, or a browser already asked would never offer them.
+  const heldBefore = useRef(/** @type {Set<string> | null} */ (null))
+  useEffect(() => {
+    if (!unreachable || userId) { heldBefore.current = null; return }
+    const before = heldBefore.current ??= new Set(saved.map((s) => s.id))
+    const ids = awayIds()
+    for (const s of saved) if (!before.has(s.id)) ids.add(s.id)
+    if (ids.size) write(AWAY_KEY, [...ids].slice(-MAX_SAVED))
+  }, [saved, unreachable, userId])
 
   // Sign-in / sign-out: load the server list, or go back to this browser's list.
   useEffect(() => {
@@ -255,9 +251,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
       server.current = new Map(items.map((a) => [a.id, JSON.stringify(syncFields(a))]))
       revs.current = new Map(items.map((a) => [a.id, a.rev]))
       setSaved((mine) => mergeLoaded(items, mine, before, oldRevs))
-      let flagged = false
-      try { flagged = window.localStorage.getItem(importedKey(userId)) != null } catch { /* treat as not flagged */ }
-      const offer = flagged ? 0 : savedFromStorage(read(SAVED_KEY)).filter((s) => s.legs.length).length
+      const offer = forImport(userId).length
       setSync({ status: 'ready', error: conflictNote.current, offer, unsent: 0 })
       conflictNote.current = null
     }, (/** @type {Error} */ e) => { if (live) setSync((s) => ({ ...s, status: 'error', error: e.message, offer: 0 })) })
@@ -349,9 +343,9 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   const importLocal = useCallback(async () => {
     const id = userRef.current
     if (!id) return null
-    const items = savedFromStorage(read(SAVED_KEY)).filter((s) => s.legs.length)
+    const items = forImport(id)
     const result = await remote.importItems(items)
-    try { window.localStorage.setItem(importedKey(id), new Date().toISOString()) } catch { /* offer may show again */ }
+    try { window.localStorage.setItem(importedKey(id), new Date().toISOString()); window.localStorage.removeItem(AWAY_KEY) } catch { /* offer may show again */ }
     const list = await remote.list()
     if (userRef.current !== id) return result
     const before = server.current ?? base.current
@@ -363,7 +357,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     return result
   }, [remote])
   const dismissImport = useCallback(() => {
-    if (userRef.current) try { window.localStorage.setItem(importedKey(userRef.current), 'dismissed') } catch { /* offer may show again */ }
+    if (userRef.current) try { window.localStorage.setItem(importedKey(userRef.current), 'dismissed'); window.localStorage.removeItem(AWAY_KEY) } catch { /* offer may show again */ }
     setSync((s) => ({ ...s, offer: 0 }))
   }, [])
 

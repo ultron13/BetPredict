@@ -1144,6 +1144,7 @@ kbd {
 
 /* Saved-accumulator storage notice and import offer (B4) */
 .sync-notice { display: grid; gap: 8px; padding: 12px 20px 0; font-size: 13px; }
+.sync-notice > .btn { justify-self: start; }
 .sync-notice p { margin: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .sync-offer { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface-2); }
 .sync-offer p { flex: 1 1 260px; }

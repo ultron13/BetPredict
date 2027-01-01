@@ -63,6 +63,7 @@ export default function AccountMenu() {
 
   // Keeps the button's room until the account answers, or the top bar jumps (X-8).
   if (auth?.status === 'loading') return <span className="btn account-signin is-placeholder" aria-hidden="true"><LogIn {...ICON} /> <span className="account-label">Sign in</span></span>
+  if (auth?.unreachable) return <button type="button" className="btn account-signin" aria-label="Reconnect: your account could not be reached" onClick={auth.recheck}><LogIn {...ICON} /> <span className="account-label">Reconnect</span></button>
   if (!auth || auth.status !== 'ready' || !auth.available) return null
   if (!auth.user) {
     return (

@@ -6,12 +6,14 @@ import { Ticket, ListChecks, Calculator, ChevronDown, ChevronUp, Download, Info,
 import { RgLink } from '../components/rg.jsx'
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
-import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
+import { useSlipContext, useSlates, MAX_SAVED } from '../hooks/useSlip.js'
+import { backupJson, parseBackup } from '../lib/backup.js'
 import { CURRENCIES, MAX_STAKE, MAX_TOTAL_ODDS, MIN_ODDS, fmtMoney as money, parseDecimal, gradeWithStored, settleTracked, trackerSummary } from '../../shared/slip.mjs'
 import { BET_PERIODS, betsInPeriod, betHighlights, expectedWins, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/bet-history.mjs'
 import { openMatches } from '../../shared/compare.mjs'
 import { addDays } from '../../shared/dates.mjs'
 import { ProfitLine } from '../components/charts.jsx'
+import { useAccountAway } from '../hooks/useAuth.js'
 import SyncNotice from '../components/SyncNotice.jsx'
 import SpendLimit from '../components/SpendLimit.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -215,6 +217,7 @@ function MyBets({ slate, go }) {
   const fmtOdds = useFmtOdds()
   const allBets = useTrackedBets(slate)
   const slipApi = useSlipContext()
+  const away = useAccountAway(slipApi)
   const where = slipApi?.sync && slipApi.sync.status !== 'local' ? 'in your account' : 'in this browser'
   const [period, setPeriod] = useState('all')
   const days = BET_PERIODS.find((p) => p.key === period)?.days ?? null
@@ -255,6 +258,7 @@ function MyBets({ slate, go }) {
       ))}
     </div>
   )
+  if (!allBets.length && away) return <EmptyState title="No tracked bets to show">Your account could not be reached, so its bets are not listed.</EmptyState>
   if (!allBets.length) {
     return (
       <EmptyState
@@ -835,12 +839,15 @@ function HistoryList({ kind }) {
  */
 /** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate | null }} props */
 export function SavedOutcomes({ slate }) {
-  const { saved } = useSlipContext()
+  const slipApi = useSlipContext()
+  const { saved } = slipApi
+  const away = useAccountAway(slipApi)
   const slates = useSlates(saved.flatMap((s) => (s.legs || []).map((l) => l.date)), slate)
   const h = useMemo(() => outcomeHistory(saved.map((s) => {
     const { grades } = gradeWithStored(s, slates)
     return { status: settleTracked(s, grades).status, categories: accaCategories(s) }
   })), [saved, slates])
+  if (!saved.length && away) return <EmptyState title="No saved accumulators to show">Your account could not be reached, so its accumulators are not counted.</EmptyState>
   if (!saved.length) {
     return <EmptyState title="No saved accumulators yet">Save an accumulator in the builder; its outcome is recorded here once its matches are settled.</EmptyState>
   }
@@ -882,6 +889,7 @@ export function SavedOutcomes({ slate }) {
 export default function Tracker({ slate, go }) {
   const slipApi = useSlipContext()
   const signedIn = slipApi?.sync && slipApi.sync.status !== 'local'
+  const away = useAccountAway(slipApi)
   return (
     <div className="page page--tracker">
       <div className="toolbar no-print">
@@ -889,7 +897,7 @@ export default function Tracker({ slate, go }) {
         <p className="toolbar-note">Prints My bets and the accumulator history as listed, with the filters shown; choose “Save as PDF” to keep a copy.</p>
       </div>
       <p className="print-only print-head">BetPredict bet tracker report · printed {fmtDateTime(new Date().toISOString())}</p>
-      <Panel title={<><Ticket {...ICON} /> My bets</>} meta={signedIn ? 'Saved accumulators you marked as placed, graded from final scores. They are kept in your account.' : 'Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up, or sign in to keep them in your account.'} id="mybets-title" actions={<BackupControls />}>
+      <Panel title={<><Ticket {...ICON} /> My bets</>} meta={away ? 'Saved accumulators you marked as placed, graded from final scores.' : signedIn ? 'Saved accumulators you marked as placed, graded from final scores. They are kept in your account.' : 'Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up, or sign in to keep them in your account.'} id="mybets-title" actions={<BackupControls />}>
         <SyncNotice slipApi={slipApi} />
         {slipApi && <SpendLimit saved={slipApi.saved} go={go} />}
         <MyBets slate={slate} go={go} />

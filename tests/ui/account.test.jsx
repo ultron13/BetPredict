@@ -40,7 +40,12 @@ describe('auth client', () => {
     stub({ 'GET /api/auth/session': () => new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }) })
     expect(await fetchMe()).toEqual({ available: false }) // a static host answering with index.html
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
-    expect(await fetchMe()).toEqual({ available: false })
+    expect(await fetchMe()).toEqual({ available: false, unreachable: true })
+    for (const status of [500, 503, 429]) {
+      stub({ 'GET /api/auth/session': () => json({ error: 'service_unavailable' }, status) })
+      expect([status, await fetchMe()]).toEqual([status, { available: false, unreachable: true }])
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
     await expect(login('a@b.co', 'x')).rejects.toMatchObject({ code: 'network' })
     stub({ 'POST /api/auth/login': () => new Response('busy', { status: 429 }) })
     await expect(login('a@b.co', 'x')).rejects.toMatchObject({ code: 'rate_limited', message: /Too many/ })

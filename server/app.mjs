@@ -30,6 +30,7 @@
  * Every error is application/problem+json (RFC 7807): type, title, status, detail, instance,
  * requestId, plus the legacy `error` code and `message` (server/problem.mjs).
  */
+import { ClientClosedError, ClientOfflineError, ConnectionTimeoutError, DisconnectsClientError, ReconnectStrategyError, SocketClosedUnexpectedlyError } from 'redis'
 import { PAGE_PATHS } from '../shared/pages.mjs'
 import { randomUUID, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -160,12 +161,13 @@ export function parseDateParam(raw) {
 
 /** Reject a promise that takes longer than `ms`. */
 const STORE_DOWN_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH'])
-const STORE_DOWN_NAMES = new Set(['ClientClosedError', 'ClientOfflineError', 'ConnectionTimeoutError', 'SocketClosedUnexpectedlyError'])
+// By class: node-redis never sets their `name`, which is a plain "Error" (iteration 201, release audit F4).
+const STORE_DOWN_ERRORS = [ClientClosedError, ClientOfflineError, ConnectionTimeoutError, DisconnectsClientError, ReconnectStrategyError, SocketClosedUnexpectedlyError]
 
 /** True for errors that mean Redis could not be reached (store.mjs and node-redis), not a bug (V-17). */
 export function storeUnavailable(/** @type {unknown} */ err) {
   const e = /** @type {{ message?: unknown, code?: unknown, name?: unknown }} */ (err)
-  return Boolean(err) && (String(e.message ?? '').startsWith('redis:') || STORE_DOWN_CODES.has(String(e.code)) || STORE_DOWN_NAMES.has(String(e.name)))
+  return Boolean(err) && (String(e.message ?? '').startsWith('redis:') || STORE_DOWN_CODES.has(String(e.code)) || STORE_DOWN_ERRORS.some((C) => err instanceof C))
 }
 
 /**
@@ -401,7 +403,10 @@ export function createApp({
   // An accumulator's share link; on Vercel /share is rewritten to /api/share. Before the session and the
   // break check: it reads no database and shows no prediction, and the app it opens keeps the break.
   app.get(['/share', '/api/share'], shareRoute({ siteUrl }))
-  app.use('/api', auth.attachUser)
+  // The service checks never read the account (iteration 201): a signed-in person's browser got an error from
+  // them while the database was down, which is when they are for.
+  const NO_ACCOUNT = new Set(['/api/health', '/api/live', '/api/metrics'])
+  app.use('/api', (req, res, next) => (NO_ACCOUNT.has(req.baseUrl + req.path) ? next() : auth.attachUser(req, res, next)))
   app.use('/api/auth', auth.router)
   // Self-exclusion (Phase 4, shared/self-exclusion.mjs): while an account's break runs, every
   // other /api route refuses it, except the service checks. The break also holds in a browser
@@ -865,7 +870,7 @@ export function createApp({
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'payload_too_large' })
     log('error', 'request_failed', { path: req.path, error: err.message, requestId: req.id })
     // V-17: the database being out of reach is temporary, not a bug: 503 tells clients to retry.
-    if (storeUnavailable(err)) return res.set({ 'Retry-After': '30', 'Cache-Control': 'no-store' }).status(503).json({ error: 'service_unavailable', requestId: req.id })
+    if (storeUnavailable(err)) return res.set({ 'Retry-After': '30', 'Cache-Control': 'no-store' }).status(503).json({ error: 'service_unavailable', message: 'BetPredict cannot reach its database just now. Try again in a minute.', requestId: req.id })
     res.status(500).json({ error: 'internal_error', requestId: req.id })
   }))
 

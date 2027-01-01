@@ -8,7 +8,7 @@ import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge, SourceBadge, useSlateContext } from './predictions.jsx'
 import { independentSources } from '../../shared/aggregate.mjs'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
-import { useAuth } from '../hooks/useAuth.js'
+import { useAccountAway, useAuth } from '../hooks/useAuth.js'
 import { AuthDialog } from './AccountMenu.jsx'
 import { useTrackedBets } from '../hooks/useTrackedBets.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
@@ -110,12 +110,14 @@ export function QuickActions({ go, onAsk }) {
 
 /** @param {{ slate: ViewSlate, go: Go }} props */
 function YourBetsBody({ slate, go }) {
+  const away = useAccountAway(useSlipContext())
   const bets = useTrackedBets(slate)
   const sum = trackerSummary(bets)
   const currency = bets.find((b) => b.currency)?.currency ?? ''
   const mixed = new Set(bets.filter((b) => b.stake).map((b) => b.currency)).size > 1
   const last = bets.find((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status))
   const how = { won: 'won', lost: 'lost', void: 'void', cashed: 'cashed out' }[last?.status ?? ''] ?? ''
+  if (!bets.length && away) return <EmptyState title="Your account could not be reached">Bets saved in it are not shown until it can be.</EmptyState>
   if (!bets.length) {
     return (
       <EmptyState title="No tracked bets" action={<button type="button" className="btn" onClick={() => go('/builder')}>Open the builder</button>}>
@@ -209,6 +211,7 @@ function SavedAccumulators({ slip, slate, go }) {
           <button type="button" className="btn btn--ghost" onClick={() => setSignIn(true)}>Sign in</button>
         </p>
       )}
+      {open.length > 0 && auth?.unreachable && <p className="dash-line muted">Your account could not be reached.</p>}
       {signIn && <AuthDialog onClose={() => setSignIn(false)} />}
     </div>
   )

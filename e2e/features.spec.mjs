@@ -8,7 +8,7 @@ import { axeViolations } from './axe.mjs'
 import { AxeBuilder } from '@axe-core/playwright'
 import { LEGAL_PATHS, LEGAL_PUBLISHED } from '../shared/pages.mjs'
 import { E2E_NOW } from './now.mjs'
-import { adult, signIn } from './helpers.mjs'
+import { adult, newAccount, register, signIn } from './helpers.mjs'
 import { ADMIN, SETTLED, YESTERDAY, TODAY } from './server.mjs'
 
 const SIZES = [2, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30]
@@ -832,4 +832,23 @@ test('kick-offs are saved as a calendar file from Overview, an opened match and 
   const combo = page.getByRole('article', { name: /match combo/ }).first()
   expect((await saved(combo)).match(/BEGIN:VEVENT/g)?.length).toBeGreaterThanOrEqual(2)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('while the database is down, a signed-in person is told so, and their bets come back after it', async ({ page }) => {
+  await adult(page)
+  await page.goto('/')
+  await register(page, newAccount())
+  await page.evaluate(() => fetch('/api/accumulators', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict' },
+    body: JSON.stringify({ name: 'Kept in my account', placedAt: new Date().toISOString(), stake: 5, legs: [{ date: '2026-12-04', sport: 'football', matchId: 'q', home: 'Aa', away: 'Bb', market: 'Match Result', pick: 'Aa to win', odds: 2 }] }),
+  }))
+  const down = (/** @type {import('@playwright/test').Route} */ r) => r.fulfill({ status: 503, contentType: 'application/problem+json', body: '{"type":"urn:betpredict:problem:service_unavailable"}' })
+  await page.route('**/api/auth/session', down)
+  await page.goto('/tracker')
+  await expect(page.getByText(/Your account could not be reached\. Anything saved in it is not shown/)).toBeVisible()
+  await expect(page.getByText(/Sign in to keep them/)).toHaveCount(0)
+  await page.unroute('**/api/auth/session', down)
+  await page.getByRole('banner').getByRole('button', { name: /Reconnect/ }).click()
+  await expect(page.getByText('Saved to your account.')).toBeVisible()
+  await expect(page.getByText('Kept in my account').first()).toBeVisible()
 })

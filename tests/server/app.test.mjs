@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import request from 'supertest'
+import { ClientClosedError, ClientOfflineError, ConnectionTimeoutError, DisconnectsClientError, SocketClosedUnexpectedlyError } from 'redis'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApp, parseDateParam, withTimeout, parseTrustProxy } from '../../server/app.mjs'
-import { slate, match } from '../fixtures.mjs'
+import { slate, match, partial } from '../fixtures.mjs'
 import { problemType } from '../../shared/problem.mjs'
 
 function fakeStore(slates = {}, over = {}) {
@@ -429,7 +430,12 @@ describe('V-17 an unreachable store answers 503, not 500', () => {
   const cases = [
     ['the store client giving up', new Error('redis: unreachable')],
     ['a refused connection', Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:6379'), { code: 'ECONNREFUSED' })],
-    ['a closed client', Object.assign(new Error('The client is closed'), { name: 'ClientClosedError' })],
+    // The library's own errors (iteration 201): a made-up `name` here hid that it sets none.
+    ['a closed client', new ClientClosedError()],
+    ['a client that lost its connection', new ClientOfflineError()],
+    ['a command cut off', new SocketClosedUnexpectedlyError()],
+    ['a slow connect', new ConnectionTimeoutError()],
+    ['a client being shut', new DisconnectsClientError()],
   ]
   for (const [what, err] of cases) {
     it(`${what}: 503 service_unavailable with Retry-After, logged as request_failed`, async () => {
@@ -443,6 +449,16 @@ describe('V-17 an unreachable store answers 503, not 500', () => {
       expect(log).toHaveBeenCalledWith('error', 'request_failed', expect.objectContaining({ path: '/api/dates', error: err.message }))
     })
   }
+
+  it('a signed-in browser too: 503 from the data and the session check, while the service checks answer', async () => {
+    const down = partial({ getSession: async () => { throw new ClientOfflineError() } })
+    const app = createApp({ store: fakeStore(data, { ping: vi.fn(async () => { throw new ClientOfflineError() }) }), db: down, log: silent })
+    const get = (/** @type {string} */ path) => request(app).get(path).set('Cookie', 'bp_session=some-session-token')
+    const status = async (/** @type {string} */ path) => (await get(path)).status
+    expect(await Promise.all(['/api/auth/session', '/api/slate', '/api/accumulators', '/api/live', '/api/health'].map(status))).toEqual([503, 503, 503, 200, 503])
+    expect((await get('/api/health')).body).toMatchObject({ status: 'degraded', redis: false })
+    expect((await get('/api/auth/session')).body.detail).toMatch(/database/)
+  })
 
   it('any other error is still a 500 internal_error', async () => {
     const res = await request(createApp({ store: failing(new TypeError('x is undefined')), log: silent })).get('/api/dates')

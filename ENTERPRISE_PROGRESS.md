@@ -1561,6 +1561,18 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **What signed-in people see while the database is down (iteration 201, 2027-01-01).** Two faults from the release audit:
+  - **A lost connection was reported as a program error** (500, also from `/api/live`). `storeUnavailable` looked for
+    node-redis's errors by `name`, which the library never sets; the test used a made-up one. They are now known by
+    class, tested with the library's own errors, and the service checks are answered without reading the account.
+  - **"Could not check" was shown as "signed out".** `fetchMe` now says `unreachable` (no answer, 5xx or 429; a static
+    host without accounts is still told apart). The tracker, the dashboard, the monthly limit, the break section and
+    the top bar say the account could not be reached and offer to try again; the app asks again every 30 seconds and
+    when the connection returns. Empty lists no longer read as "none yet", also when a signed-in list fails to load.
+  - A bet tracked during the outage stayed in the browser for good if the import had been answered before: it is now
+    noted (`betpredict.away`) and offered, alone.
+  - Checked against a real Redis killed while a signed-in tab was open. The backup-file code left the main script
+    (`src/lib/backup.js`) to stay within its budget.
 - [x] **Two grading faults from the release audit (iteration 200, 2027-01-01).** Each has tests that failed before the fix.
   - **A condition on a win was graded as a plain win.** Result picks were refused by a list of known conditions
     (iteration 170), so an unlisted one passed: "Arsenal to win without conceding" won at 2-1, "No draw" won at 1-1. The

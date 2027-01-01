@@ -31,6 +31,14 @@ function OwnBreak() {
   const auth = useAuth()
   const [open, setOpen] = useState(/** @type {'break' | 'sign-in' | null} */ (null))
   const until = useBreakFocus()
+  if (auth?.unreachable) {
+    return (
+      <p className="dash-note" role="status">
+        <strong>A break from BetPredict.</strong> It cannot be started just now: your account could not be reached.{' '}
+        <button type="button" className="btn" onClick={auth.recheck}>Try again</button>
+      </p>
+    )
+  }
   if (!auth || (auth.status === 'ready' && !auth.available)) return null
   const running = activeExclusion(auth.user)
   const close = () => setOpen(null)
