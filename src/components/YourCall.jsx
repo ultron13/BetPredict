@@ -7,7 +7,7 @@ import { useSlateContext, outcomeName } from './predictions.jsx'
 import { AppLink } from './AppLink.jsx'
 import { useCalls, saveCall, removeCall } from '../hooks/useCalls.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
-import { callKey, callKeys, callOutcomes, parseChances, toChances, wholeChances } from '../../shared/calls.mjs'
+import { callKeys, callOutcomes, parseChances, sameGame, toChances, turned, wholeChances } from '../../shared/calls.mjs'
 import './calls.css'
 
 /** "Arsenal 50% · Draw 30% · Chelsea 20%" */
@@ -29,14 +29,16 @@ export function YourCall({ match: m, started, model }) {
   const { id: matchId, home, away, kickoffUtc } = m
   const keys = callOutcomes(m.sportKey, m.draws)
   if (!keys || !matchId || !home || !away || !slateDate) return null
-  const key = callKey({ date: slateDate, sport: m.sportKey, matchId })
-  const call = calls.find((c) => callKey(c) === key)
-  const open = Boolean(kickoffUtc) && !started && !m.result
+  const listed = { date: slateDate, sport: m.sportKey, matchId, home, away, kickoffUtc: String(kickoffUtc) }
+  const call = calls.find((c) => sameGame(c, listed))
+  // A match without a pick we can mark never gets its final score recorded (settleMatch), so nor would a call.
+  const open = Boolean(kickoffUtc) && !started && !m.result && Boolean(call || m.headline)
   if (!call && !open) return null
 
   const byId = (/** @type {string} */ part) => () => document.getElementById(`${id}-${part}`)
   const start = () => {
-    setTexts(keys.map((k) => (call ? String(call.p[k] ?? '') : '')))
+    const p = call && (sameGame(call, listed) === 'reversed' ? turned(call.p) : call.p)
+    setTexts(keys.map((k) => String(p?.[k] ?? '')))
     setSaid('')
     setError('')
     focusAfter(byId(keys[0]))
@@ -49,11 +51,11 @@ export function YourCall({ match: m, started, model }) {
     const market = m.probsSource === 'market' ? wholeChances(m.probs, keys) : null
     const own = model && wholeChances(model, keys)
     const kept = saveCall({
-      date: slateDate, sport: m.sportKey, matchId, home, away, kickoffUtc: String(kickoffUtc), at: new Date().toISOString(),
+      ...listed, at: new Date().toISOString(),
       p: toChances(keys, r.values), ...(market ? { market } : {}), ...(own ? { model: own } : {}),
     })
-    if (kept) close('Call saved.')
-    else setError('This match has started, so calls are closed.')
+    if (kept === 'closed') setError('This match has started, so calls are closed.')
+    else close(kept === 'kept' ? 'Call saved.' : 'Your browser did not let us store this call, so it is lost when you close or reload the page.')
   }
 
   return (

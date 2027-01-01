@@ -3,6 +3,7 @@
 // points, prizes, streaks or ranking, and nothing here suggests a bet (betpredict-data-rules).
 import { asLegSaw, matchById } from './slip.mjs'
 import { addDays } from './dates.mjs'
+import { sameFixture } from './identity.mjs'
 import { brier } from './metrics.mjs'
 
 /** @typedef {'home' | 'draw' | 'away'} CallOutcome */
@@ -26,6 +27,24 @@ const RECHECK_DAYS = 2
 export const callKeys = (p) => (p.draw == null ? ['home', 'away'] : ['home', 'draw', 'away'])
 /** @param {{ date: string, sport: string, matchId: string }} c */
 export const callKey = (c) => `${c.date}|${c.sport}|${c.matchId}`
+
+const MINUTE = 60_000
+/**
+ * Whether two entries are one game, and if so whether they list the teams the same way. A game can be on two days'
+ * lists, and a source can rename it between two fetches: each would have been called, and counted, again. A team
+ * plays one football game a day; in other sports the same two can meet on consecutive days.
+ * @typedef {{ date: string, sport: string, matchId: string, home: string, away: string, kickoffUtc: string }} Listed
+ * @param {Listed} a @param {Listed} b
+ * @returns {'same' | 'reversed' | null}
+ */
+export function sameGame(a, b) {
+  if (callKey(a) === callKey(b)) return 'same'
+  const apart = Math.abs(Date.parse(a.kickoffUtc) - Date.parse(b.kickoffUtc))
+  if (a.sport !== b.sport || !(apart <= (a.sport === 'football' ? 24 * 60 : 15) * MINUTE)) return null
+  return sameFixture({ home: a.home, away: a.away }, { home: b.home, away: b.away })
+}
+/** Chances with home and away swapped. @param {CallChances} p @returns {CallChances} */
+export const turned = (p) => ({ ...p, home: p.away, away: p.home })
 
 /**
  * The outcomes a call on this sport gives a chance to, or null where our results could not settle it: football's
@@ -88,12 +107,12 @@ export function cleanCalls(raw) {
 }
 
 /**
- * The list with this call added, or put in place of the one on the same match. Unchanged once the match has started.
+ * The list with this call added, or put in place of any on the same game. Unchanged once the match has started.
  * @param {Call[]} list @param {Call} call @param {number} [now]
  */
 export function withCall(list, call, now = Date.now()) {
   if (!(Date.parse(call.kickoffUtc) > now)) return list
-  return [...list.filter((c) => callKey(c) !== callKey(call)), call].slice(-MAX_CALLS)
+  return [...list.filter((c) => !sameGame(c, call)), call].slice(-MAX_CALLS)
 }
 
 /** The days to look up: matches played with no result yet, or only just settled. @param {Call[]} calls @param {string} today */

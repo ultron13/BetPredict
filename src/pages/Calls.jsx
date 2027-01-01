@@ -11,6 +11,7 @@ import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { fmtDateShort, fmtInt, slateToday } from '../lib/format.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 import { addDays } from '../../shared/dates.mjs'
+import { NO_SOURCE_HOURS } from '../../shared/coverage.mjs'
 import { MAX_CALLS, RESULT_DAYS, callKey, callKeys, callReport, datesToCheck } from '../../shared/calls.mjs'
 import '../components/cards.css'
 import '../components/calls.css'
@@ -24,7 +25,9 @@ function Outcome({ call: c, today, now }) {
   if (c.outcome === 'none') return <>Not counted{c.score && <span className="cell-note num">{c.score}</span>}</>
   if (c.outcome) return <><strong>{outcomeName(c.outcome, c.home, c.away)}</strong><span className="cell-note num">{c.score} · you said {c.p[c.outcome]}%</span></>
   if (c.date < addDays(today, -RESULT_DAYS)) return <span className="muted">No result found in time</span>
-  return <span className="muted">{Date.parse(c.kickoffUtc) > now ? 'Not played yet' : 'Waiting for the result'}</span>
+  const played = now - Date.parse(c.kickoffUtc)
+  // As "no result source" elsewhere (shared/coverage.mjs): two days after the start.
+  return <span className="muted">{played < 0 ? 'Not played yet' : played < NO_SOURCE_HOURS * 3_600_000 ? 'Waiting for the result' : 'No result yet: it may have been postponed, or none of our sources lists it'}</span>
 }
 
 /** @param {{ label: string, row: NonNullable<ReturnType<typeof callReport>['market']> }} props */

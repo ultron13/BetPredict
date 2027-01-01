@@ -32,7 +32,8 @@ marked `[x]`.
    without the fix (`git stash -q -- <src files>`, run, `git stash pop -q`).
 4. **Implement** the smallest complete change. New files in `src/`, `server/` or `scripts/lib/`
    go in both `tsconfig.strict.json` and the list in `tests/scripts/strict-types.test.mjs`. No
-   explicit `any` (a ratchet test bans it).
+   explicit `any` (a ratchet test bans it). A new page also goes in `shared/pages.mjs`, the `vercel.json`
+   rewrite and the page lists of `e2e/*.mjs` and `tests/ui/a11y.test.jsx`.
    Text a visitor sees uses their words, not ours ("matches", not "slate"; "source", not "provider";
    "accumulator" and "selection", never "ticket", "slip" or "leg"):
    `tests/shared/wording.test.mjs` lists the banned ones.

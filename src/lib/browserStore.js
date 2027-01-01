@@ -24,9 +24,12 @@ export function browserStore(key, parse, initial, text = String) {
   const get = () => current
   return {
     get,
+    /** False when the browser did not keep it (storage blocked or full): it still applies for this visit. */
     set(/** @type {T} */ v) {
-      try { window.localStorage.setItem(key, text(v)) } catch { /* private mode: still applied for this visit */ }
+      let kept = true
+      try { window.localStorage.setItem(key, text(v)) } catch { kept = false }
       show(v)
+      return kept
     },
     use: () => useSyncExternalStore(subscribe, get, () => initial),
   }

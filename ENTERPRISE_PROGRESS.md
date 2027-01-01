@@ -1562,6 +1562,16 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Review of iterations 205 to 207 (iteration 208, 2027-01-01).** Four faults, all in *Your own calls*, fixed with tests:
+  - A call was offered on matches without a pick we can mark. Their final score is never recorded (`settleMatch`), so the call would
+    have waited for good. It is offered only where there is such a pick.
+  - One game could hold several calls, each counted: on two days' lists, or renamed by a source between two fetches. `sameGame` keeps one,
+    found again under the other name, also with the teams turned round (the chances follow their teams).
+  - "Call saved" was said also when the browser refused to store it. It now says the call lasts only for this visit.
+  - A call with no result two days after the start says why one may not come, as elsewhere, instead of "Waiting" for a month.
+  - 205 held against a real Redis frozen with SIGSTOP: 240 MB of answers at once and an event loop blocked for 10.5 s are no false alarm;
+    30 waiting requests ended after 10 s, the next step at once, and it was back 5 s after waking. 206: the moved code is unchanged, and
+    the files loaded on demand are in the offline copy.
 - [x] **Your own calls (iteration 207, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 10; the owner chose it).**
   - On an opened match, *Give your own chances* takes a whole percentage for each result; one may be left empty. Changeable until
     kick-off, checked again on saving. Not offered without an exact start, nor in ice hockey and handball, whose final scores may

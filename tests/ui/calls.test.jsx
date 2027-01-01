@@ -10,11 +10,11 @@ import { enrichSlate } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slateToday } from '../../src/lib/format.js'
 import { addDays } from '../../shared/dates.mjs'
-import { slate, match, partial } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
 import { slateCtx } from './contexts.js'
 
 const soon = () => new Date(Date.now() + 3_600_000).toISOString()
-const view = (over = {}, sport = 'football') => enrichSlate(normalizeSlate(slate(slateToday(), [{ key: sport, matches: [match({ kickoffUtc: soon(), probsSource: 'market', tips: [], ...over })] }])))[0]
+const view = (over = {}, sport = 'football') => enrichSlate(normalizeSlate(slate(slateToday(), [{ key: sport, matches: [match({ kickoffUtc: soon(), probsSource: 'market', tips: [tip('sm', 'Match Result', 'Draw')], ...over })] }])))[0]
 const box = (m = view(), started = false, model = null) => (
   <SlateContext.Provider value={slateCtx({ slateDate: slateToday() })}><YourCall match={m} started={started} model={model} /></SlateContext.Provider>
 )
@@ -56,8 +56,25 @@ describe('a call on an opened match', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('This match has started')
     expect(stored()).toEqual([])
   })
-  it('is not offered after the start, without an exact start, or where overtime would hide a draw', () => {
-    for (const [m, started] of /** @type {Array<[ReturnType<typeof view>, boolean]>} */ ([[view(), true], [view({ kickoffUtc: null }), false], [view({}, 'ice-hockey'), false]])) {
+  it('is found again when a source lists the match turned round, with the chances on the right teams (iteration 208)', async () => {
+    otherTab([{ date: addDays(slateToday(), -1), sport: 'football', matchId: 'old', home: 'Chelsea', away: 'Arsenal', kickoffUtc: soon(), at: new Date().toISOString(), p: { home: 10, draw: 20, away: 70 } }])
+    render(box())
+    expect(screen.getByText('Chelsea 10% · Draw 20% · Arsenal 70%')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(screen.getByLabelText('Arsenal')).toHaveValue('70')
+    await userEvent.keyboard('{Enter}')
+    expect(stored()).toEqual([expect.objectContaining({ home: 'Arsenal', p: { home: 70, draw: 20, away: 10 } })])
+  })
+  it('says so when the browser does not store it (iteration 208)', async () => {
+    render(box())
+    await userEvent.click(screen.getByRole('button', { name: 'Give your own chances' }))
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+    await userEvent.keyboard('60{Tab}25{Enter}')
+    full.mockRestore()
+    expect(screen.getByRole('status')).toHaveTextContent('did not let us store this call')
+  })
+  it('is not offered after the start, without an exact start or a pick (its score is never recorded), or where overtime would hide a draw', () => {
+    for (const [m, started] of /** @type {Array<[ReturnType<typeof view>, boolean]>} */ ([[view(), true], [view({ kickoffUtc: null }), false], [view({ tips: [] }), false], [view({}, 'ice-hockey'), false]])) {
       const { container, unmount } = render(box(m, started))
       expect(container).toBeEmptyDOMElement()
       unmount()
@@ -108,8 +125,15 @@ describe('the page', () => {
     otherTab([given(), given({ matchId: 'b', date: ahead, kickoffUtc: `${ahead}T15:00:00.000Z` }), given({ matchId: 'c', outcome: 'none', score: '1-1' }), given({ matchId: 'd', date: '2026-01-02', kickoffUtc: '2026-01-02T15:00:00.000Z' })])
     render(<Calls />)
     const rows = within(screen.getByRole('table', { name: 'Your calls' })).getAllByRole('row').slice(1).map((r) => r.lastElementChild?.textContent)
-    expect(rows).toEqual(['Not played yet', 'Waiting for the result', 'Not counted1-1', 'No result found in time'])
+    expect(rows).toEqual(['Not played yet', expect.stringMatching(/^(Waiting for the result|No result yet: )/), 'Not counted1-1', 'No result found in time'])
     expect(screen.getByText('None of your calls has a result yet.')).toBeInTheDocument()
+  })
+  it('two days after the start, says why a result may not come (iteration 208)', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
+    const before = addDays(slateToday(), -4)
+    otherTab([given({ date: before, kickoffUtc: `${before}T15:00:00.000Z` })])
+    render(<Calls />)
+    expect(screen.getByText(/No result yet: it may have been postponed/)).toBeInTheDocument()
   })
   it('deletes them all only after asking', async () => {
     otherTab([given({ outcome: 'home', score: '1-0' })])

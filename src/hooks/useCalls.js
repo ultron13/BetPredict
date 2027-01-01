@@ -8,12 +8,11 @@ export const CALLS_KEY = 'betpredict.calls'
 const store = browserStore(CALLS_KEY, (raw) => cleanCalls(JSON.parse(raw ?? '[]')), /** @type {Call[]} */ ([]), JSON.stringify)
 export const useCalls = store.use
 
-/** Keep a call; false once the match has started. @param {Call} call */
+/** 'closed' once the match has started; 'visit' when the browser would not store it. @param {Call} call @returns {'kept' | 'visit' | 'closed'} */
 export function saveCall(call) {
   const next = withCall(store.get(), call)
-  if (next === store.get()) return false
-  store.set(next)
-  return true
+  if (next === store.get()) return 'closed'
+  return store.set(next) ? 'kept' : 'visit'
 }
 /** @param {Call} call */
 export const removeCall = (call) => store.set(store.get().filter((c) => callKey(c) !== callKey(call)))

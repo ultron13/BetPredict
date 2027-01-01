@@ -1,6 +1,6 @@
 // Iteration 207: the reader's own chances for a match, and how they turned out.
 import { describe, it, expect } from 'vitest'
-import { MAX_CALLS, RESULT_DAYS, callOutcomes, callReport, cleanCalls, datesToCheck, favourite, miss, parseChances, settleCalls, wholeChances, withCall } from '../../shared/calls.mjs'
+import { MAX_CALLS, RESULT_DAYS, callOutcomes, callReport, cleanCalls, datesToCheck, favourite, miss, parseChances, sameGame, settleCalls, wholeChances, withCall } from '../../shared/calls.mjs'
 import { RETAIN_DAYS } from '../../scripts/lib/store.mjs'
 
 /** @typedef {import('../../shared/calls.mjs').Call} Call */
@@ -46,8 +46,21 @@ describe('keeping calls', () => {
     const list = [a]
     expect(withCall(list, b, Date.parse(a.kickoffUtc))).toBe(list)
   })
+  it('is one call however often the game is listed: on two days, or renamed, or turned round (iteration 208)', () => {
+    const list = [call()]
+    for (const again of [call({ date: '2026-12-05' }), call({ matchId: 'leeds-united', home: 'Leeds United', away: 'Hull City' }), call({ matchId: 'm7', home: 'Hull', away: 'Leeds', kickoffUtc: '2026-12-04T17:00:00.000Z' })]) {
+      expect(withCall(list, again, BEFORE)).toEqual([again])
+    }
+    expect(sameGame(call(), call({ matchId: 'm7', home: 'Hull', away: 'Leeds' }))).toBe('reversed')
+  })
+  it('keeps apart another meeting of the same two, and another sport', () => {
+    expect(sameGame(call(), call({ date: '2027-04-04', kickoffUtc: '2027-04-04T15:00:00.000Z' }))).toBeNull()
+    const nba = { sport: 'basketball', p: { home: 60, away: 40 } }
+    expect(sameGame(call(nba), call({ ...nba, date: '2026-12-05', kickoffUtc: '2026-12-05T15:00:00.000Z' }))).toBeNull()
+    expect(sameGame(call(), call(nba))).toBeNull()
+  })
   it('keeps the newest', () => {
-    const many = Array.from({ length: MAX_CALLS }, (_, i) => call({ matchId: `x${i}` }))
+    const many = Array.from({ length: MAX_CALLS }, (_, i) => call({ matchId: `x${i}`, home: `Xteam${i}`, away: `Yteam${i}` }))
     const next = withCall(many, call(), BEFORE)
     expect(next).toHaveLength(MAX_CALLS)
     expect(next.at(-1)?.matchId).toBe('m1')
