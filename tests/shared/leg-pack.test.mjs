@@ -69,6 +69,28 @@ describe('/api/slate?legs=packed', () => {
     expect(whole.accumulators[0].legs[0].home).toBe('a H')
   })
 
+  it('sends the mixed batches apart: the day without them, then only them, which together are the whole (iteration 194)', async () => {
+    const get = async (/** @type {string} */ q) => (await request(app).get(`/api/slate?${q}`)).body
+    const apart = await get('legs=packed&mixed=apart')
+    expect(apart).not.toHaveProperty('mixed')
+    expect(apart.mixedBatches).toBe(s.mixed.batches.length)
+    const only = await get('legs=packed&mixed=only')
+    expect(Object.keys(only).sort()).toEqual(['generatedAt', 'legMatches', 'mixed', 'slateDate'].filter((k) => k !== 'generatedAt' || s.generatedAt !== undefined))
+    const { mixedBatches: _n, ...day } = normalizeSlate(apart)
+    expect({ ...day, mixed: normalizeSlate(only).mixed }).toEqual(normalizeSlate(s))
+    // Unpacked too, and nothing changes for a tab on the previous bundle.
+    expect((await get('mixed=only')).mixed).toEqual(s.mixed)
+    expect((await get('legs=packed')).mixed.batches).toHaveLength(s.mixed.batches.length)
+    expect((await request(app).get('/api/slate?mixed=no')).body).toMatchObject({ status: 400, type: problemType('invalid_mixed') })
+  })
+
+  it('a day without mixed batches says none, and sends an empty list', async () => {
+    const { mixed: _m, ...none } = day()
+    const plain = createApp({ store: { ...store, getSlate: vi.fn(async () => clone(none)) }, log: () => {} })
+    expect((await request(plain).get('/api/slate?mixed=apart')).body.mixedBatches).toBe(0)
+    expect((await request(plain).get('/api/slate?mixed=only')).body.mixed).toEqual({ batches: [] })
+  })
+
   it('rejects any other value', async () => {
     const res = await request(app).get('/api/slate?legs=yes')
     expect(res.status).toBe(400)

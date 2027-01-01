@@ -104,10 +104,14 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
  */
 export const slateUrls = (date, { ticketCount = false } = {}) => ({
   // legs=packed: the full slate's ticket legs with their match details sent once (normalizeSlate unpacks).
-  api: `/api/slate?${date ? `date=${encodeURIComponent(date)}&` : ''}${ticketCount ? 'tickets=count' : 'legs=packed'}`,
+  // mixed=apart: without the mixed accumulators, which their own view asks for (mixedUrl).
+  api: `/api/slate?${date ? `date=${encodeURIComponent(date)}&` : ''}${ticketCount ? 'tickets=count' : 'legs=packed&mixed=apart'}`,
   // upcoming/<date>.json: the next days' slates (I-20, I-21), in no history file yet.
   statics: date ? [`/data/history/${date}.json`, '/data/predictions.json', `/data/upcoming/${date}.json`] : ['/data/predictions.json'],
 })
+
+/** A day's mixed accumulators on their own (src/hooks/useMixed.js). @param {string | null} [date] */
+export const mixedUrl = (date) => `/api/slate?${date ? `date=${encodeURIComponent(date)}&` : ''}legs=packed&mixed=only`
 
 /**
  * Health check: never throws.

@@ -9,7 +9,7 @@ import { COPY_NOTE } from '../../shared/slip.mjs'
 import { RgLink, RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
-import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
+import { Panel, EmptyState, ErrorState, LoadingSkeleton, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
 import { NumbersLink } from '../components/NumbersLink.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
@@ -116,6 +116,7 @@ import ShareTicket from '../components/ShareTicket.jsx'
 import { SyncProblem } from '../components/SyncNotice.jsx'
 import TicketsPosted, { postedTickets } from '../components/TicketsPosted.jsx'
 import NoticeSwitch from '../components/NoticeSwitch.jsx'
+import { useMixed } from '../hooks/useMixed.js'
 import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
 import { COMBO_MATCHES } from '../../shared/match-combos.mjs'
 import { DaySwitch } from '../components/filters.jsx'
@@ -415,8 +416,9 @@ function MixedBar({ batches, batch, setParams }) {
  */
 export default function Accumulators({ slate, stats, origins, params, setParams, go, upcoming, today, days, setDate, aheadSlates }) {
   // I-21: the mixed view shows today's batches of tickets over today and the next days.
-  const batches = /** @type {MixedBatch[]} */ (slate.mixed?.batches || [])
   const mixedView = params.get('view') === 'mixed'
+  const mixed = useMixed(slate, { wanted: mixedView, dated: params.has('date') })
+  const batches = /** @type {MixedBatch[]} */ (mixed.batches)
   const missing = stats || !origins ? null : origins.stats === 'unavailable' ? 'The record could not be loaded.' : 'Loading the record…'
   const comboView = params.get('view') === 'combos'
   const batch = batches.find((b) => b.batch === Number(params.get('batch'))) ?? batches.at(-1)
@@ -473,7 +475,9 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
     return (
       <div className="page">
         {daySwitch}
-        {mixedView ? (
+        {mixedView && mixed.status === 'loading' ? <LoadingSkeleton rows={8} label="Loading mixed accumulators" /> : mixedView && mixed.status === 'error' ? (
+          <ErrorState title="The mixed accumulators could not be loaded" error={/** @type {{ details?: unknown[] } | null} */ (mixed.error)} onRetry={mixed.retry} />
+        ) : mixedView ? (
           <EmptyState title="No mixed accumulators yet">
             Mixed accumulators are built when today and at least one of the next two days have predictions. A new batch is added as new predictions arrive.
           </EmptyState>

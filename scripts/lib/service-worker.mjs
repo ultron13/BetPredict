@@ -11,8 +11,8 @@
 export const WORKER_FILE = 'sw.js'
 /** On a saved answer: when it was saved (ISO). Read by src/lib/api.js. */
 export const SAVED_HEADER = 'X-BetPredict-Saved'
-/** The one request that is saved: the day's matches as the app asks for them (src/lib/api.js slateUrls). */
-export const SAVED_URL = '/api/slate?legs=packed'
+/** The requests that are saved, as the app makes them (src/lib/api.js): the day's matches, and its mixed accumulators once a visitor has opened them. */
+export const SAVED_URLS = ['/api/slate?legs=packed&mixed=apart', '/api/slate?legs=packed&mixed=only']
 
 /**
  * @typedef {{ waitUntil: (p: Promise<unknown>) => void }} LifeEvent
@@ -25,22 +25,22 @@ export const SAVED_URL = '/api/slate?legs=packed'
  *   location: { origin: string }, caches: CacheStorage, fetch: (r: Request | string, init?: RequestInit) => Promise<Response>,
  *   skipWaiting: () => Promise<void>, clients: { claim: () => Promise<void>, matchAll: (o: { type: 'window' }) => Promise<Array<{ focus: () => Promise<unknown>, navigate: (url: string) => Promise<unknown> }>>, openWindow: (url: string) => Promise<unknown> },
  *   registration: { showNotification: (title: string, o: NotificationOptions) => Promise<void>, navigationPreload?: { enable: () => Promise<void> }, unregister: () => Promise<boolean> } }} WorkerScope
- * @typedef {{ version: string, files: string[], savedUrl: string, savedHeader: string }} WorkerConfig
+ * @typedef {{ version: string, files: string[], savedUrls: string[], savedHeader: string }} WorkerConfig
  */
 
 /**
  * The worker. Its source text is what the build emits, so it must use nothing from this module.
  * @param {WorkerScope} self @param {WorkerConfig} config
  */
-export function worker(self, { version, files, savedUrl, savedHeader }) {
+export function worker(self, { version, files, savedUrls, savedHeader }) {
   const FILES = `bp-files-${version}`
   const MATCHES = 'bp-matches'
 
-  const save = async (/** @type {Response} */ res) => {
+  const save = async (/** @type {string} */ url, /** @type {Response} */ res) => {
     if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return
     const body = await res.blob()
     const kept = new Response(body, { headers: { 'Content-Type': 'application/json', [savedHeader]: new Date().toISOString() } })
-    await (await self.caches.open(MATCHES)).put(savedUrl, kept)
+    await (await self.caches.open(MATCHES)).put(url, kept)
   }
 
   self.addEventListener('install', (e) => {
@@ -50,7 +50,8 @@ export function worker(self, { version, files, savedUrl, savedHeader }) {
       await cache.addAll([new Request(new URL('/', self.location.origin), { cache: 'reload' }), ...files])
       // The page that installed this loaded its matches before there was a worker to save them.
       const matches = await self.caches.open(MATCHES)
-      if (!(await matches.match(savedUrl))) await self.fetch(savedUrl).then(save).catch(() => {})
+      const [day] = savedUrls
+      if (!(await matches.match(day))) await self.fetch(day).then((res) => save(day, res)).catch(() => {})
       await self.skipWaiting()
     })())
   })
@@ -59,6 +60,12 @@ export function worker(self, { version, files, savedUrl, savedHeader }) {
     e.waitUntil((async () => {
       for (const name of await self.caches.keys()) {
         if (name.startsWith('bp-') && name !== FILES && name !== MATCHES) await self.caches.delete(name)
+      }
+      // What an earlier version saved under an address the app no longer uses.
+      const matches = await self.caches.open(MATCHES)
+      for (const old of await matches.keys()) {
+        const { pathname, search } = new URL(old.url)
+        if (!savedUrls.includes(pathname + search)) await matches.delete(old)
       }
       // The browser asks for the page while the worker starts, so opening a page is no slower.
       await self.registration.navigationPreload?.enable()
@@ -84,14 +91,15 @@ export function worker(self, { version, files, savedUrl, savedHeader }) {
     } else if (url.pathname.startsWith('/assets/')) {
       // Named by content: a saved one is the same file.
       e.respondWith((async () => (await (await self.caches.open(FILES)).match(url.pathname, { ignoreVary: true })) ?? self.fetch(request))())
-    } else if (url.pathname + url.search === savedUrl) {
+    } else if (savedUrls.includes(url.pathname + url.search)) {
+      const at = url.pathname + url.search
       e.respondWith((async () => {
         try {
           const res = await self.fetch(request)
-          if (res.ok) e.waitUntil(save(res.clone()).catch(() => {}))
+          if (res.ok) e.waitUntil(save(at, res.clone()).catch(() => {}))
           return res
         } catch (err) {
-          const saved = await (await self.caches.open(MATCHES)).match(savedUrl, { ignoreVary: true })
+          const saved = await (await self.caches.open(MATCHES)).match(at, { ignoreVary: true })
           if (saved) return saved
           throw err
         }
@@ -134,7 +142,7 @@ export function retiredWorker(self) {
 }
 
 /** The emitted file. @param {{ version: string, files: string[] }} build */
-export const workerSource = (build) => `// Generated by scripts/lib/service-worker.mjs at build time.\n;(${worker})(self, ${JSON.stringify({ ...build, savedUrl: SAVED_URL, savedHeader: SAVED_HEADER })})\n`
+export const workerSource = (build) => `// Generated by scripts/lib/service-worker.mjs at build time.\n;(${worker})(self, ${JSON.stringify({ ...build, savedUrls: SAVED_URLS, savedHeader: SAVED_HEADER })})\n`
 export const retiredSource = () => `// Generated by scripts/lib/service-worker.mjs at build time.\n;(${retiredWorker})(self)\n`
 
 /**

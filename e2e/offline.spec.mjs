@@ -69,7 +69,7 @@ test('a break holds offline too', async ({ page, context }) => {
   line.cut()
   await context.setOffline(true)
   await page.addInitScript((until) => window.localStorage.setItem('betpredict.break', until), new Date(Date.now() + 7 * 86_400_000).toISOString())
-  const kept = page.waitForResponse((r) => r.url().includes('/api/slate?legs=packed') && r.ok())
+  const kept = page.waitForResponse((r) => r.url().includes('/api/slate?legs=packed&mixed=apart') && r.ok())
   await page.goto(line.url + '/predictions')
   await expect(page.getByRole('main')).toContainText(/break/i)
   // The saved matches are in by now: neither they nor any sign of them shows, in search either (iteration 190).

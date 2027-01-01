@@ -32,7 +32,7 @@ import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kic
  * @typedef {{ slateDate: string, generatedAt?: string, sports: SlSport[], totals?: { sports: number, matches: number, tips: number },
  *   accumulators?: SlTicket[], accumulatorsMeta?: { provisional?: boolean, [k: string]: unknown },
  *   combos?: import('../../shared/match-combos.mjs').Combos,
- *   mixed?: { batches?: Array<{ id?: string, tickets?: SlTicket[], [k: string]: unknown }>, [k: string]: unknown },
+ *   mixed?: { batches?: Array<{ id?: string, tickets?: SlTicket[], [k: string]: unknown }>, [k: string]: unknown }, mixedBatches?: number,
  *   [k: string]: unknown }} SlSlate
  */
 

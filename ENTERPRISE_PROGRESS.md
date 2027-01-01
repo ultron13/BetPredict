@@ -1560,6 +1560,18 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Less data per visit (iteration 194, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 5).**
+  - Measured on the 10 December snapshot (256 matches, gzip): the day was 65.6 kB, 31.7 kB without its mixed batches, which
+    only one view shows. The app now asks for `mixed=apart` (the day, with `mixedBatches`), and for `mixed=only` when the
+    Mixed view opens (`src/hooks/useMixed.js`), with loading and try-again states. Without the parameter nothing changes.
+  - Offline: the worker keeps the mixed answer too, once opened, and drops what the earlier address saved. A copy of another
+    day is refused, not shown as today's.
+  - *Data use* in the menu (`src/hooks/useLessData.js`): same as browser (`navigator.connection.saveData`, Chromium only),
+    less, normal. Less uses the local stand-in fonts (94 kB not downloaded, same row heights), refreshes only on request
+    (or when a saved copy is shown and the connection returns), and does not start the offline worker.
+  - Debt: the `/api/slate` budget in `config/budgets.json` still allows the old size. Lower it from a live measurement once
+    the site is back.
+  - Tests: `leg-pack.test.mjs`, `service-worker.test.mjs`, `less-data.test.jsx`, `accumulators.test.jsx`, `features.spec.mjs`.
 - [x] **Losing runs on the record pages (iteration 193, 2027-01-01; PRODUCT_FEATURES of 2026-12-28, 3).**
   - *Source record* and the accumulator track records (daily, mixed, combos; per size) show the longest losing run and the
     one now, with a note that long runs are normal and never mean a win is due.

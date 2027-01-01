@@ -141,6 +141,8 @@
     "src/components/NoticeSwitch.jsx",
     "src/hooks/useOddsFormat.js",
     "src/hooks/useTheme.js",
+    "src/hooks/useLessData.js",
+    "src/hooks/useMixed.js",
     "src/hooks/useTrackedBets.js",
     "src/components/AgeGate.jsx",
     "src/components/CommandPalette.jsx",

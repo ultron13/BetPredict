@@ -635,7 +635,7 @@ describe('Builder page', () => {
     const saved = visible().getByRole('table', { name: 'Saved accumulators' })
     expect(await within(saved).findByText('Won')).toBeInTheDocument()
     expect(within(saved).getByText('£10.00 → £15.00'.replace(/£/g, ''))).toBeInTheDocument()
-    expect(fetchFn.mock.calls[0][0]).toBe('/api/slate?date=2026-12-01&legs=packed')
+    expect(fetchFn.mock.calls[0][0]).toBe('/api/slate?date=2026-12-01&legs=packed&mixed=apart')
   })
 })
 

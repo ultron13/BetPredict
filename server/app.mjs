@@ -7,7 +7,7 @@
  *   GET /api/live          liveness: the process answers (no dependency checked)
  *   GET /api/metrics       Prometheus metrics; only with a metrics token (Authorization: Bearer)
  *   GET /api/dates         retained dates (last ~31d) with W/L/void/pending counts
- *   GET /api/slate?date=   slate for a date (defaults to the most recent); &tickets=count: without its tickets, with their count (S-14); &legs=packed: legs' match details sent once
+ *   GET /api/slate?date=   slate for a date (defaults to the most recent); &tickets=count: without its tickets, with their count (S-14); &mixed=apart or only: without the mixed batches, or just them; &legs=packed: legs' match details sent once
  *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
  *   GET /api/source-record?source=  one source's graded record and its latest picks
  *   GET /api/sports?date=  lightweight sport list + counts for a date
@@ -507,6 +507,10 @@ export function createApp({
     // tab still running the previous bundle keeps getting the legs it can read.
     const packed = req.query.legs === 'packed'
     if (req.query.legs !== undefined && !packed) return res.status(400).json({ error: 'invalid_legs', message: 'legs must be "packed" or absent' })
+    // The mixed batches are over half of a day's bytes and one view shows them (iteration 194). ?mixed=apart leaves them
+    // out and says how many there are; ?mixed=only sends just them. Opt-in, for tabs on the previous bundle.
+    const { mixed } = req.query
+    if (mixed !== undefined && mixed !== 'apart' && mixed !== 'only') return res.status(400).json({ error: 'invalid_mixed', message: 'mixed must be "apart", "only" or absent' })
     const slate = await cached(`slate:${date}`, () => publicSlate(date))
     // The app asks for each coming day on every load. One with nothing saved yet is no error:
     // a 404 put an error in every visitor's console and failed the daily smoke run (2026-12-25).
@@ -520,9 +524,11 @@ export function createApp({
     // 1.29 MB of JSON on live data: serialised and compressed once per cache period (B-37).
     const body = ticketCount
       ? await cached(`slate-body-count:${date}`, () => jsonBody({ ...slate, accumulators: [], mixed: undefined, combos: undefined, ticketCount: (slate.accumulators || []).filter((/** @type {{ status?: string }} */ a) => a.status === 'built').length }))
-      : packed
-        ? await cached(`slate-body-packed:${date}`, () => jsonBody(packLegs(slate)))
-        : await cached(`slate-body:${date}`, () => jsonBody(slate))
+      : await cached(`slate-body${packed ? '-packed' : ''}${mixed ? `-${mixed}` : ''}:${date}`, () => {
+        const part = mixed === 'only' ? { slateDate: slate.slateDate, generatedAt: slate.generatedAt, mixed: slate.mixed ?? { batches: [] } }
+          : mixed === 'apart' ? { ...slate, mixed: undefined, mixedBatches: slate.mixed?.batches?.length ?? 0 } : slate
+        return jsonBody(packed ? packLegs(part) : part)
+      })
     sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
 

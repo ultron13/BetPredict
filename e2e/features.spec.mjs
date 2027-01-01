@@ -135,13 +135,13 @@ test('S-14 the next days load without their tickets; the day switch still has th
   const ahead = slateCalls.filter((q) => q.includes('date='))
   expect(ahead.length).toBeGreaterThanOrEqual(1)
   for (const q of ahead) expect(q).toMatch(/&tickets=count$/)
-  expect(slateCalls).toContain('?legs=packed') // today's slate is whole: this page shows its tickets
+  expect(slateCalls).toContain('?legs=packed&mixed=apart') // today's slate is whole: this page shows its tickets
 })
 
 // Iteration 128: finished games leave today's list; once all are over the page links to that day's results.
 test('when every match of today is finished, Predictions links to today\'s results', async ({ page }) => {
   await adult(page)
-  await page.route(/\/api\/slate\?legs=packed/, async (route) => {
+  await page.route(/\/api\/slate\?legs=packed&mixed=apart/, async (route) => {
     const slate = await (await route.fetch()).json()
     for (const s of slate.sports) for (const m of s.matches) m.result = { status: 'void', score: '1-0' }
     await route.fulfill({ json: slate })
@@ -164,14 +164,14 @@ test('today\'s slate is requested once, early, and reused by the app; a dated li
   await expect(page.locator('.match').first()).toBeVisible()
   await page.waitForTimeout(3500) // Chrome warns about an unused preload a few seconds after load
   expect(undated).toHaveLength(1) // the preload, reused by the app's fetch
-  expect(await page.evaluate(() => /** @type {HTMLLinkElement | null} */ (document.querySelector('link[rel="preload"][href="/api/slate?legs=packed"]'))?.as)).toBe('fetch')
+  expect(await page.evaluate(() => /** @type {HTMLLinkElement | null} */ (document.querySelector('link[rel="preload"][href="/api/slate?legs=packed&mixed=apart"]'))?.as)).toBe('fetch')
 
   undated.length = 0
   await page.goto(`/results?date=${YESTERDAY}`)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.waitForTimeout(3500)
   expect(undated).toHaveLength(0)
-  expect(await page.locator('link[rel="preload"][href="/api/slate?legs=packed"]').count()).toBe(0)
+  expect(await page.locator('link[rel="preload"][href="/api/slate?legs=packed&mixed=apart"]').count()).toBe(0)
   expect(warnings).toEqual([])
 })
 
@@ -724,4 +724,55 @@ test('the keyboard keeps its place when an item is removed (iteration 163)', asy
   expect(await axeViolations(page)).toEqual([])
   await press(rows.first().getByRole('button', { name: /^Delete / }))
   await expect(saved.getByRole('heading', { name: 'Saved accumulators' })).toBeFocused()
+})
+
+// Iteration 194: the mixed accumulators were over half of the day's download, on every page.
+test('mixed accumulators are downloaded only when their view opens', async ({ page }) => {
+  await adult(page)
+  const asked = []
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === '/api/slate') asked.push(u.search) })
+  const day = page.waitForResponse((r) => r.url().endsWith('/api/slate?legs=packed&mixed=apart'))
+  await page.goto('/accumulators')
+  expect(await (await day).json()).not.toHaveProperty('mixed')
+  await expect(page.getByRole('heading', { name: 'Track record' })).toBeVisible()
+  expect(asked.filter((q) => q.includes('mixed=only'))).toEqual([])
+  // This server's day has no batch: say one, with a real daily accumulator in it.
+  await page.route(/mixed=(apart|only)/, async (route) => {
+    const url = new URL(route.request().url())
+    const only = url.searchParams.get('mixed') === 'only'
+    const body = await (await route.fetch({ url: url.href.replace('mixed=only', 'mixed=apart') })).json()
+    const batch = { id: `${body.slateDate}-1`, batch: 1, builtAt: body.generatedAt, days: [body.slateDate], matches: 8, newMatches: 8, tickets: body.accumulators }
+    await route.fulfill({ json: only ? { slateDate: body.slateDate, mixed: { batches: [batch] }, legMatches: body.legMatches } : { ...body, mixedBatches: 1 } })
+  })
+  await page.goto('/accumulators?view=mixed')
+  await expect(page.getByText(/Mixed accumulators over/)).toContainText('batch 1 of 1')
+  expect(asked.filter((q) => q.includes('mixed=only'))).toEqual(['?legs=packed&mixed=only'])
+})
+
+test('using less data downloads no web fonts and saves nothing for offline use, without moving the page', async ({ page, browser }) => {
+  await adult(page)
+  const watch = (p) => { const urls = []; p.on('request', (r) => { if (r.resourceType() === 'font') urls.push(r.url()) }); return urls }
+  const size = (p) => p.locator('.match').first().evaluate((m) => m.getBoundingClientRect().height)
+  const usual = watch(page)
+  await page.goto('/predictions')
+  await expect(page.locator('.match').first()).toBeVisible()
+  expect(usual.length).toBeGreaterThan(0)
+  const height = await size(page)
+  await page.getByLabel('Data use').selectOption('less')
+  await expect(page.getByText(/^Using less data/)).toBeVisible()
+  // Another browser with that choice: this one re-reads the fonts it has from its own memory.
+  const context = await browser.newContext({ storageState: await page.context().storageState(), viewport: page.viewportSize() })
+  const fresh = await context.newPage()
+  await adult(fresh)
+  const fonts = watch(fresh)
+  await fresh.goto('/predictions')
+  await expect(fresh.locator('.match').first()).toBeVisible()
+  await expect(fresh.getByLabel('Data use')).toHaveValue('less')
+  await fresh.waitForTimeout(6000) // the offline worker starts 5 s after the page
+  expect(fonts).toEqual([])
+  expect(await fresh.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0)
+  expect(Math.abs(await size(fresh) - height)).toBeLessThanOrEqual(1)
+  await fresh.getByLabel('Data use').selectOption('normal')
+  await expect.poll(() => fonts.length).toBeGreaterThan(0)
+  await context.close()
 })

@@ -7,7 +7,7 @@ import {
   matchStatus, kickoffDay, enrichSlate, filterMatches, matchesQuery, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,
 } from '../../src/lib/matches.js'
 import { rollingAccuracy, toRows, recentlySettled, ciPct, ciText } from '../../src/lib/analytics.js'
-import { fetchJson, loadWithFallback, loadHealth, slateUrls, HttpError } from '../../src/lib/api.js'
+import { fetchJson, loadWithFallback, loadHealth, slateUrls, mixedUrl, HttpError } from '../../src/lib/api.js'
 import { linkLabel, sportMeta } from '../../src/lib/catalog.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slate, match, tip, partial } from '../fixtures.mjs'
@@ -338,9 +338,10 @@ describe('api', () => {
   })
 
   it('builds slate URLs', () => {
-    expect(slateUrls()).toEqual({ api: '/api/slate?legs=packed', statics: ['/data/predictions.json'] })
+    expect(slateUrls()).toEqual({ api: '/api/slate?legs=packed&mixed=apart', statics: ['/data/predictions.json'] })
     expect(slateUrls('2026-12-01').statics[0]).toBe('/data/history/2026-12-01.json')
-    expect(slateUrls('2026-12-01').api).toBe('/api/slate?date=2026-12-01&legs=packed')
+    expect(slateUrls('2026-12-01').api).toBe('/api/slate?date=2026-12-01&legs=packed&mixed=apart')
+    expect([mixedUrl(), mixedUrl('2026-12-01')]).toEqual(['/api/slate?legs=packed&mixed=only', '/api/slate?date=2026-12-01&legs=packed&mixed=only'])
     expect(slateUrls('2026-12-01', { ticketCount: true }).api).toBe('/api/slate?date=2026-12-01&tickets=count')
   })
 

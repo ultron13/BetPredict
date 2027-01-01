@@ -8,14 +8,17 @@ import '@fontsource/barlow-semi-condensed/600.css'
 import App from './App.jsx'
 import './styles.css'
 import { applyTheme, currentTheme } from './hooks/useTheme.js'
+import { applyLessData, currentLessData } from './hooks/useLessData.js'
 import { AgeGated } from './components/AgeGate.jsx'
 import { watchInstall } from './lib/install.js'
 import { watchClientErrors } from './lib/clientErrors.js'
 
 applyTheme(currentTheme())
+applyLessData(currentLessData())
 // Uncaught errors and rejections go to the server log too (src/lib/clientErrors.js).
 watchClientErrors()
-watchInstall()
+// Less data: the app is not saved for offline use (a worker already there stays).
+watchInstall({ worker: import.meta.env.PROD && !currentLessData() })
 
 const root = document.getElementById('root')
 // index.html always has it; createRoot would throw on null anyway, this says why.

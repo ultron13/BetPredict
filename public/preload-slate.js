@@ -13,6 +13,6 @@
   link.crossOrigin = 'anonymous'
   // The same URLs as the app's requests (src/lib/api.js). Results opens on the latest day with
   // results, so it asks for the list of days first (src/hooks/useAppData.js).
-  link.href = window.location.pathname === '/results' ? '/api/dates' : '/api/slate?legs=packed'
+  link.href = window.location.pathname === '/results' ? '/api/dates' : '/api/slate?legs=packed&mixed=apart'
   document.head.append(link)
 })()

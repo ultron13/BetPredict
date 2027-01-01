@@ -4,9 +4,9 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
-import { worker, retiredWorker, workerSource, retiredSource, offlineFiles, SAVED_HEADER, SAVED_URL } from '../../scripts/lib/service-worker.mjs'
+import { worker, retiredWorker, workerSource, retiredSource, offlineFiles, SAVED_HEADER, SAVED_URLS } from '../../scripts/lib/service-worker.mjs'
 import { offlineWorker } from '../../scripts/lib/service-worker-plugin.mjs'
-import { slateUrls } from '../../src/lib/api.js'
+import { mixedUrl, slateUrls } from '../../src/lib/api.js'
 
 const ORIGIN = 'https://bp.test'
 const pathOf = (/** @type {unknown} */ r) => { const u = new URL(typeof r === 'string' ? r : /** @type {Request} */ (r).url, ORIGIN); return u.pathname + u.search }
@@ -37,6 +37,8 @@ function browser(net) {
           },
           put: async (/** @type {unknown} */ k, /** @type {Response} */ r) => { store.set(pathOf(k), r) },
           match: async (/** @type {unknown} */ k) => store.get(pathOf(k))?.clone(),
+          keys: async () => [...store.keys()].map((k) => ({ url: ORIGIN + k })),
+          delete: async (/** @type {unknown} */ k) => store.delete(pathOf(k)),
         }
       },
     },
@@ -64,7 +66,8 @@ function browser(net) {
   return { self: /** @type {Parameters<typeof worker>[0]} */ (/** @type {unknown} */ (self)), raw: self, stores, state, life, ask }
 }
 
-const config = (version = 'v1', files = ['/assets/index-a.js']) => ({ version, files, savedUrl: SAVED_URL, savedHeader: SAVED_HEADER })
+const [SAVED_URL, MIXED_URL] = SAVED_URLS
+const config = (version = 'v1', files = ['/assets/index-a.js']) => ({ version, files, savedUrls: SAVED_URLS, savedHeader: SAVED_HEADER })
 const site = async (/** @type {string} */ p) => (p === SAVED_URL ? json({ day: 1 }) : new Response(`net ${p}`))
 async function installed(net = site) {
   const b = browser(net)
@@ -75,7 +78,7 @@ async function installed(net = site) {
 }
 
 describe('the offline worker', () => {
-  it('saves the request the app makes', () => expect(SAVED_URL).toBe(slateUrls(null).api))
+  it('saves the request the app makes', () => expect(SAVED_URLS).toEqual([slateUrls(null).api, mixedUrl()]))
 
   it('opens any page, its files and the last matches without a connection, saying when they were saved', async () => {
     const b = await installed()
@@ -113,7 +116,7 @@ describe('the offline worker', () => {
 
   it('leaves everything else to the browser: accounts, other days, other sites, and anything that is not a read', async () => {
     const b = await installed()
-    for (const p of ['/api/auth/session', '/api/slips', '/api/slate?date=2026-12-01&legs=packed', '/api/stats', '/favicon.svg', 'https://other.test/assets/a.js']) expect(await b.ask(p), p).toBeNull()
+    for (const p of ['/api/auth/session', '/api/slips', '/api/slate?date=2026-12-01&legs=packed&mixed=apart', '/api/stats', '/favicon.svg', 'https://other.test/assets/a.js']) expect(await b.ask(p), p).toBeNull()
     expect(await b.ask(SAVED_URL, { method: 'POST' })).toBeNull()
     expect(await b.ask('/api/account/export', { mode: 'navigate' })).toBeNull()
     expect([...b.stores.keys()]).toEqual(['bp-files-v1', 'bp-matches'])
@@ -133,6 +136,20 @@ describe('the offline worker', () => {
     expect(half.raw.skipWaiting).not.toHaveBeenCalled()
     const noDay = await installed(async (p) => { if (p === SAVED_URL) return down(); return new Response('ok') })
     expect(noDay.raw.skipWaiting).toHaveBeenCalled()
+  })
+
+  it('keeps the mixed accumulators once opened, apart from the day, and drops what an earlier version saved (iteration 194)', async () => {
+    const b = await installed(async (p) => (p === SAVED_URL ? json({ day: 1 }) : p === MIXED_URL ? json({ mixed: 1 }) : new Response(`net ${p}`)))
+    b.state.net = down
+    await expect(b.ask(MIXED_URL)).rejects.toThrow('Failed to fetch') // never opened: not downloaded ahead
+    b.state.net = async () => json({ mixed: 2 })
+    await b.ask(MIXED_URL)
+    await (await b.self.caches.open('bp-matches')).put('/api/slate?legs=packed', json({ old: 1 }))
+    await b.life('activate')
+    b.state.net = down
+    expect(await (await b.ask(MIXED_URL))?.json()).toEqual({ mixed: 2 })
+    expect(await (await b.ask(SAVED_URL))?.json()).toEqual({ day: 1 })
+    expect(b.stores.get('bp-matches')?.size).toBe(2)
   })
 
   it('a new version drops the old files, keeps the matches and touches nobody else’s store', async () => {

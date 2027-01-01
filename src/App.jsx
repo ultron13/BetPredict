@@ -48,6 +48,7 @@ const Notices = lazyParts(() => import('./components/Notices.jsx'), () => {
 import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
+import { useLessData, useDataChoice, setDataChoice, DATA_CHOICES } from './hooks/useLessData.js'
 import { useTheme, useThemeChoice, setThemeChoice, THEME_CHOICES } from './hooks/useTheme.js'
 import { useOddsFormat, setOddsFormat } from './hooks/useOddsFormat.js'
 import { assistantStatus } from './lib/assistantStatus.js'
@@ -128,6 +129,8 @@ const CARRY = ['date']
 function Sidebar({ path, go, open, onClose, features, install }) {
   const oddsFormat = useOddsFormat()
   const theme = useThemeChoice()
+  const dataUse = useDataChoice()
+  const lessData = useLessData()
   const ref = useRef(null)
   // Open only on small screens (the menu button): keep keyboard focus in the drawer.
   useFocusTrap(ref, open, onClose)
@@ -187,6 +190,13 @@ function Sidebar({ path, go, open, onClose, features, install }) {
           {THEME_CHOICES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
+      <label className="sidebar-odds">
+        Data use
+        <select value={dataUse} onChange={(e) => setDataChoice(e.target.value)} aria-describedby={lessData ? 'less-data' : undefined}>
+          {DATA_CHOICES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      {lessData && <p id="less-data" className="sidebar-note">Using less data: plain fonts, and new results only when you refresh.</p>}
       {install && <InstallApp />}
       <p className="sidebar-foot">18+ · Predictions are opinions, not guarantees. <RgLink go={(p) => { go(p); onClose() }}>Get support</RgLink></p>
     </aside>
@@ -208,7 +218,9 @@ export default function App() {
     dayLoaded.current = today
     refresh()
   }, [today, refresh])
-  useAutoRefresh(refresh)
+  // Using less data, only a page that shows a saved copy or nothing refreshes by itself, when the connection is back.
+  const lessData = useLessData()
+  useAutoRefresh(refresh, { off: lessData && data.slate.status === 'ready' && data.slate.origin !== 'saved' })
   const [menuOpen, setMenuOpen] = useState(false)
   // Optional sections appear only when the server says they are backed by real data.
   // `assistant` is undefined until /api/assistant answers (the overview keeps the assistant's

@@ -29,6 +29,20 @@ describe('useAutoRefresh', () => {
     expect(refresh).toHaveBeenCalledTimes(2)
   })
 
+  it('does nothing by itself when off, and starts again when on (iteration 194)', () => {
+    vi.useFakeTimers()
+    const refresh = vi.fn()
+    const { rerender } = renderHook(({ off }) => useAutoRefresh(refresh, { off }), { initialProps: { off: true } })
+    setVisibility('hidden')
+    vi.advanceTimersByTime(3 * AUTO_REFRESH_MS)
+    setVisibility('visible')
+    window.dispatchEvent(new Event('online'))
+    expect(refresh).not.toHaveBeenCalled()
+    rerender({ off: false })
+    window.dispatchEvent(new Event('online'))
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
   it('does not reload on a quick switch back to the tab', () => {
     vi.useFakeTimers()
     const refresh = vi.fn()

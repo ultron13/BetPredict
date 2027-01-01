@@ -358,6 +358,33 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(setParams).toHaveBeenLastCalledWith({ size: null, ticket: null, view: null, batch: null })
   })
 
+  it('asks for the mixed batches only when the view opens, and can try again (iteration 194)', async () => {
+    const { addMixedBatch } = await import('../../shared/mixed.mjs')
+    const s = testSlate()
+    const tomorrow = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: Array.from({ length: 6 }, (_, i) => match({ id: `n${i}`, home: `Next${i}`, away: `Other${i}`, tips: [tip('model', 'Match Result', `Next${i} to win`, { prob: 0.6 })] })) }])
+    const mixed = { batches: addMixedBatch([], [s, tomorrow], { now: new Date('2026-12-04T05:00:00Z') }).batches }
+    const day = { ...s, mixedBatches: 1 }
+    const answer = (/** @type {object} */ body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+    const fetchFn = vi.fn(async () => answer({ slateDate: '2026-12-03', mixed })) // another day's saved copy
+    vi.stubGlobal('fetch', fetchFn)
+    renderPage(day)
+    expect(fetchFn).not.toHaveBeenCalled()
+    cleanup()
+
+    renderPage(day, { query: { view: 'mixed' } })
+    expect(screen.queryByText('No mixed accumulators yet')).toBeNull() // loading is not none
+    expect(await screen.findByText('The mixed accumulators could not be loaded')).toBeInTheDocument()
+    expect(fetchFn).toHaveBeenCalledWith('/api/slate?legs=packed&mixed=only', expect.anything())
+    fetchFn.mockImplementation(async () => answer({ slateDate: '2026-12-04', mixed }))
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText(/Mixed accumulators over/)).toHaveTextContent('batch 1 of 1')
+    cleanup()
+
+    renderPage(day, { query: { view: 'mixed', date: '2026-12-04' } })
+    await screen.findByText(/Mixed accumulators over/)
+    expect(fetchFn).toHaveBeenLastCalledWith('/api/slate?date=2026-12-04&legs=packed&mixed=only', expect.anything())
+  })
+
   it('A-5: Mixed opens and says why there are no tickets, instead of a dead button', async () => {
     const s = testSlate()
     const extra = { today: '2026-12-04', days: [], upcoming: [], setDate: vi.fn() }

@@ -17,7 +17,7 @@ test('the site sends its security headers, Permissions-Policy included (S-12)', 
 })
 
 test('/api/slate is within its size budget (S-13, config/budgets.json)', async ({ request, baseURL }) => {
-  const res = await request.get(new URL('/api/slate?legs=packed', baseURL).href) // what the app downloads
+  const res = await request.get(new URL('/api/slate?legs=packed&mixed=apart', baseURL).href) // what the app downloads
   // Until iteration 130 this was not checked, so a refusal (a few bytes) passed as a small slate.
   expect(res.status()).toBe(200)
   expect(res.headers()['content-encoding'], 'compressed on the wire').toBeTruthy()
