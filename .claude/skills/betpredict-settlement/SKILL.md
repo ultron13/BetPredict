@@ -29,7 +29,8 @@ A wrong grade goes into the public track record and is never revisited, so the r
    Since iteration 215 every market the score settles is read that way, its name as well as its pick (`PLAIN_RESULT`,
    `PLAIN_TOTALS`, `PLAIN_BTTS`, `plainTotal`, `scoreNamed`): a new market or wording needs its own plain form, and is void until
    it has one. A scraper must not cut words off a pick (`withoutAsides` in `providers.mjs`): the grader cannot refuse what it never sees.
-   A fault found in one market is looked for in all of them, and in the reader, before it is called fixed.
+   A fault found in one market is looked for in all of them, in the reader, and in saved bets and the builder (`gradeSlipLeg`,
+   `selectionOptions`), before it is called fixed (iteration 217 found it there).
    A match marked `postponed` is never graded, except by the owner's manual score (iteration 200).
 4. **Know what each source's score means.** Extra time and penalties must not leak into a
    90-minute market; if a source cannot say, refuse its score for that market.

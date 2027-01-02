@@ -56,7 +56,7 @@ export function SavedList({ shown, slip, slate, go }) {
         const { status } = gradeSlip(s, slates)
         return (
           <li key={s.id}>
-            <span><strong>{s.name}</strong> <span className="muted">{sum.legs} selections · {sum.combinedOdds != null ? `odds ${fmtOdds(sum.combinedOdds)}` : 'not every selection has a price'}</span></span>
+            <span><strong>{s.name}</strong> <span className="muted">{sum.legs} {sum.legs === 1 ? 'selection' : 'selections'} · {sum.combinedOdds != null ? `odds ${fmtOdds(sum.combinedOdds)}` : 'not every selection has a price'}</span></span>
             <span className="dash-saved-end">
               <ResultBadge status={status} />
               <button type="button" className="btn btn--ghost" aria-label={`Open ${s.name} in the builder`} onClick={() => { slip.open(s.id); go('/builder') }}>Open</button>

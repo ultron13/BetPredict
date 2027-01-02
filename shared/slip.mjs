@@ -43,9 +43,11 @@ export const TYPICAL_MARGIN = 0.05
 export const DOUBLE_CHANCE = 'Double Chance'
 export const DRAW_NO_BET = 'Draw No Bet'
 /** @param {unknown} market */
-export const isCorrectScore = (market) => /correct score/i.test(String(market))
+// The whole name, not a part of it: "Half-time correct score" and "Corners Asian Handicap" were offered in the builder and
+// graded from the final score, while the same pick is void in the track record (iteration 217).
+export const isCorrectScore = (market) => /^\s*correct score\s*$/i.test(String(market))
 /** @param {unknown} market */
-export const isAsianHandicap = (market) => /asian handicap/i.test(String(market))
+export const isAsianHandicap = (market) => /^\s*asian handicap\s*$/i.test(String(market))
 
 // Money: exact decimal arithmetic (B-01). r2 stays for non-money display figures (combined odds).
 /** @param {number} n */

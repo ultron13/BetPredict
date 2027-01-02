@@ -19,6 +19,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- The builder no longer offers picks such as "Half-time correct score 2-1", and a saved bet on one is void. It was graded from the final score.
 - If the database is ever emptied, the service status says so after the next daily backup, and the good backups are kept. Before, nothing warned and a month later they were gone.
 - *Your own calls* no longer says "No calls yet" while your account cannot be reached.
 - A condition on any pick makes it void, not only on a win: "Both teams to score twice", "Over 2.5 goals with Saka scoring" and "Penalty shootout winner" were graded as the plain pick.

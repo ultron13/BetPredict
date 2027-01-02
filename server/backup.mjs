@@ -84,13 +84,15 @@ export async function runBackup({ getClient, blob = null, env = process.env, now
   const records = await dumpRedis(await getClient())
   const { name, text, sha256, checksumLine } = serializeDump(records, { now: now() })
   const opts = { access: /** @type {const} */ ('private'), addRandomSuffix: false, allowOverwrite: false }
-  const paths = await listBackups(store)
   const file = `${BACKUP_PREFIX}${name}`
   /** @type {Awaited<ReturnType<typeof compareAccounts>>} */
   let accounts = null
   /** @type {Error | null} */
   let unread = null
-  try { accounts = await compareAccounts(store, dumpsIn(paths).good.at(-1), records) } catch (e) { unread = /** @type {Error} */ (e) }
+  /** @type {string[]} */
+  let paths = []
+  // Also when the store cannot be listed: today's copy is saved first (iteration 217).
+  try { paths = await listBackups(store); accounts = await compareAccounts(store, dumpsIn(paths).good.at(-1), records) } catch (e) { unread = /** @type {Error} */ (e) }
   const suspect = unread != null || (accounts != null && accounts.left * 2 < accounts.before)
   // The mark first: a run cut off in between must not leave an unmarked copy of an emptied database.
   if (suspect) await store.put(`${file}${SUSPECT}`, `${unread ? 'not compared' : `${accounts?.left} of ${accounts?.before} accounts left`}\n`, { ...opts, contentType: 'text/plain' })

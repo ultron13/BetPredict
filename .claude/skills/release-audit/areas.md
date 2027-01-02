@@ -111,6 +111,8 @@ For each: what must be true, where to look, and what to try. Record what you ran
 Look for these everywhere, not only where they were found.
 
 - **Part of a pick is graded as if it were the whole**, or two graders disagree on one bet.
+- **Fixed where it was found, and nowhere else**: one market, one reader or one script mended while its neighbours keep the
+  fault. It happened four times with conditions on a pick (iterations 86, 200, 215, 217). Try the last audit's example everywhere.
 - **The right team, the wrong match**: another day, another competition, another sport.
 - **Read, then write**: two requests at once and the later one undoes the first.
 - **A job skipped in silence** because a lock was held or the time ran out.

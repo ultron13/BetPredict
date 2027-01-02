@@ -264,8 +264,12 @@ export const exactDecimal = (/** @type {number} */ a) => (a < 0 ? 1 + 100 / Math
 /** American odds as a displayed decimal price (2 dp). */
 export const americanToDecimal = (/** @type {number} */ a) => round2(exactDecimal(a))
 
-const PRICE_ASIDE = /^(?:(?:odds?|price|priced|of|at|@)\s*:?\s*)*(?:@?\s*(?:[+-]\d{3,}|\d+\.\d+|\d+\/\d+))?(?:\s+(?:odds|(?:at|on|via) \w+))?$/i
+const PRICE = String.raw`@?\s?(?:[+-]\d{3,}|\d+\.\d+|\d+\/\d+)`
+// "(-150)", "(1.85 at Betway)", "(Odds: 1.85, bet365)", "(best odds 1.85)", "(via DraftKings)", "(odds correct at time of writing)".
+const PRICE_ASIDE = new RegExp(String.raw`^(?:(?:best |current )?(?:odds?|price|priced)(?: of| at)?:? ?|at |@ ?)?(?:${PRICE})?(?: odds)?(?:(?:,? (?:at|on|via|with|from|by)|,) [\w.]+(?: [\w.]+)?)?$|^(?:odds|prices?) (?:are )?(?:correct|accurate|subject)\b[^()\d]*$|^via [\w.]+(?: [\w.]+)?$`, 'i')
 const COMMENT_ASIDE = /\b(?:has|have|had|is|are|was|were)\b/i
+// Words that make a sentence a condition and not a comment: "(Saka has to score at least once)", "(only if he is in the side)".
+const CONDITION_ASIDE = /\b(?:to|if|only|unless|provided|must|needs?|without|after|before|at least|at most)\b/i
 /**
  * A pick without what an article adds in brackets: a price, or a sentence on why. Anything else in brackets may be a
  * condition ("Arsenal to win (on penalties)"), so it stays, and the grader refuses it (iteration 215). Before, all of
@@ -274,7 +278,7 @@ const COMMENT_ASIDE = /\b(?:has|have|had|is|are|was|were)\b/i
  */
 const withoutAsides = (pick) => pick.replace(/\s*\(([^()]*)(?:\)|$)/g, (all, /** @type {string} */ aside) => {
   const text = aside.trim()
-  return PRICE_ASIDE.test(text) || (COMMENT_ASIDE.test(text) && text.split(/\s+/).length > 4) ? '' : all
+  return PRICE_ASIDE.test(text) || (COMMENT_ASIDE.test(text) && !CONDITION_ASIDE.test(text) && text.split(/\s+/).length > 4) ? '' : all
 }).trim()
 
 /**

@@ -135,6 +135,13 @@ describe('an emptied database (iteration 216, release audit F2)', () => {
     expect(blob.files.has(`${BACKUP_PREFIX}redis-2027-01-04T02-15-00Z.ndjson.suspect`)).toBe(true)
   })
 
+  it('the copy is saved, marked, when the store cannot be listed (iteration 217)', async () => {
+    const blob = blobStore()
+    blob.list.mockRejectedValueOnce(new Error('list down'))
+    await expect(backup(blob, 1, withAccounts(1))).rejects.toThrow(/saved, but not compared.*list down/)
+    expect([...blob.files.keys()].map((p) => p.replace(/^.*ndjson/, ''))).toEqual(['.suspect', '', '.sha256'])
+  })
+
   it('the mark is stored before the copy, so a run cut off in between leaves no unmarked one', async () => {
     const blob = blobStore()
     await backup(blob, 1, withAccounts(1))

@@ -102,7 +102,8 @@ describe('the backup objective (S10-1, S10-3)', () => {
   it('unknown with no successful backup on record; off where no backup is scheduled', () => {
     expect(at(null).objectives.backup).toMatchObject({ status: 'unknown', note: expect.stringMatching(/no successful backup/) })
     const failedOnly = at(null, { jobs: [settle, { type: 'cron:backup', status: 'error', finishedAt: ago(5) }] })
-    expect(failedOnly.objectives.backup.status).toBe('unknown')
+    // Was 'unknown', which alerts nobody, for as long as every backup failed (iteration 217).
+    expect(failedOnly.objectives.backup).toMatchObject({ status: 'breach', note: expect.stringMatching(/tries failed/) })
     const container = pipelineSlo({ slateGeneratedAt: ago(10), slateMatches: 40, jobs: [settle], backups: false, now: NOW })
     expect(container.objectives.backup).toMatchObject({ status: 'off', note: expect.stringMatching(/no scheduled backup/) })
     expect(container.status).toBe('ok')

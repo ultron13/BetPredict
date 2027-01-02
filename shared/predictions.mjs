@@ -117,7 +117,8 @@ function scoreNamed(pick, home, away) {
     if (!second || second === first) return null
   // "1-2 Chelsea": whose goals come first is not said.
   } else if (after && !/^(?:to|for)\s/i.test(after)) return null
-  // "Chelsea to win 1-2" may mean either order.
+  // "Chelsea to win 1-2" and "Chelsea 1-2" may mean either order; only with both sides named is it said.
+  if (x < y && !(before && after)) return null
   if ((wins.test(before) || wins.test(after)) && x <= y) return null
   return first === 'home' ? [x, y] : [y, x]
 }

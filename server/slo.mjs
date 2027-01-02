@@ -102,6 +102,8 @@ export function pipelineSlo({ slateGeneratedAt = null, slateMatches = null, jobs
     const age = minutesSince(last?.finishedAt, now)
     // No numbers here: /api/health is public. They are in the log line `backup_accounts_missing`.
     if (last?.meta?.suspect) backup = { status: 'breach', note: 'the newest backup lacks data the last good one has; old backups are being kept (docs/OPERATIONS.md, "Accounts are missing")' }
+    // No success at all, but tries that failed: it would have read "unknown" for good, which alerts nobody (iteration 217).
+    else if (age == null && jobs.some((j) => j?.type === 'cron:backup' && j.status === 'error')) backup = { status: 'breach', note: 'no successful backup on record, and the last tries failed' }
     else backup = age == null
       ? { status: 'unknown', note: 'no successful backup on record yet' }
       : { status: grade(age, t.backup.okHours * 60, t.backup.warnHours * 60), minutes: age, target: `a successful backup within ${t.backup.okHours} h` }

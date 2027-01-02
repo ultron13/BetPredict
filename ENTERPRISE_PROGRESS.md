@@ -1560,6 +1560,19 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Review of iterations 212 to 216: six faults found and fixed (iteration 217, 2027-01-02).** Each was run first.
+  Nothing was found in 212, and one wording fault beside 213. By the assistant that wrote the code, without a second reviewer.
+  - **A saved bet was graded where the record is void (older than 212; missed by 86 and 215).** `isCorrectScore` and
+    `isAsianHandicap` (`shared/slip.mjs`) looked for the words anywhere, so "Half-time correct score 2-1" and "Corners Asian
+    Handicap" were offered in the builder and settled from the final score. Now the whole name. No stored pick has such a market.
+  - **The reader took some conditions for comments (215):** "(Saka has to score at least once)". Words of condition now keep it.
+    And it took price notes for conditions: "(1.85 with Betway)" and "(odds correct at time of writing)" made a plain pick void.
+  - **A backup store that could not be listed lost the day's copy (216);** before 216 it was saved first. It is again.
+  - **Backups that fail every time read "unknown" (older):** after an emptied database nobody would be alerted. Now a breach.
+  - **"Correct Score: Chelsea 1-2"** was read as Chelsea losing; it does not say whose goals come first, so it is void.
+  - "1 selections" on the Overview's saved accumulators.
+  - Looked at without a finding: long hostile texts against the new patterns (none over 50 ms), calls moved into an account, the parts
+    loaded apart, retention after a restore, and the 72,952 grades of the stored picks (none changed).
 - [x] **An emptied database is noticed, and its backups no longer push out the good ones (iteration 216, 2027-01-02; release
   audit F2 and F3).** The free database can restart empty. The hourly run fills in the matches again, the backup objective read
   "ok" after the next daily copy, and 30 such copies later the last one with accounts was deleted.

@@ -3,6 +3,8 @@
 import { describe, it, expect } from 'vitest'
 import { gradeTip, settleTip, pickOutcome, plainTotal } from '../../shared/predictions.mjs'
 import { isGradable } from '../../shared/accumulators.mjs'
+import { gradeSlipLeg } from '../../shared/slip.mjs'
+import { selectionOptions } from '../../shared/selections.mjs'
 import { extractTipLines } from '../../scripts/lib/providers.mjs'
 
 const H = 'Arsenal', A = 'Chelsea'
@@ -49,7 +51,7 @@ describe('plain picks are graded as before', () => {
     expect([grade('Correct Score', '2-1 to Chelsea', 1, 2), grade('Correct Score', '2-1 to Chelsea', 2, 1)]).toEqual(['won', 'lost'])
     expect([grade('Correct Score', 'Chelsea 2-1 Arsenal', 1, 2), grade('Correct Score', 'Draw 1-1', 1, 1)]).toEqual(['won', 'won'])
     // Whose goals come first is not said, or the words and the score do not agree.
-    for (const pick of ['1-2 Chelsea', 'Chelsea to win 1-2', 'Draw 2-1', 'Arsenal 2-1 Spurs']) expect([pick, grade('Correct Score', pick, 1, 2)]).toEqual([pick, 'void'])
+    for (const pick of ['1-2 Chelsea', 'Chelsea 1-2', 'Chelsea to win 1-2', 'Draw 2-1', 'Arsenal 2-1 Spurs']) expect([pick, grade('Correct Score', pick, 1, 2)]).toEqual([pick, 'void'])
   })
 
   it('a line is read whole', () => {
@@ -66,6 +68,9 @@ describe('an article\'s pick keeps its conditions', () => {
     ['Goals: Over 2.5 goals with Saka scoring', ['Total Goals', 'Over 2.5 goals with Saka scoring']],
     ['Goals: Over 2.5 (after extra time)', ['Total Goals', 'Over 2.5 (after extra time)']],
     ['Both teams to score: Yes (in both halves)', ['Both teams to score', 'Yes (in both halves)']],
+    ['Result: Arsenal to win (Saka has to score at least once)', ['Result', 'Arsenal to win (Saka has to score at least once)']],
+    ['Result: Arsenal to win (only if Saka is in the side)', ['Result', 'Arsenal to win (only if Saka is in the side)']],
+    ['Result: Arsenal to win (-1.5)', ['Result', 'Arsenal to win (-1.5)']],
   ])('%s, and is void', (line, want) => {
     const [market, pick] = read(line)
     expect([market, pick]).toEqual(want)
@@ -82,5 +87,25 @@ describe('an article\'s pick keeps its conditions', () => {
     const [, pick] = read(`Goals: Over 2.5 goals in the match ${'and then some '.repeat(6)}`)
     expect(pick).toHaveLength(60)
     expect(pick.endsWith('…')).toBe(true)
+  })
+})
+
+describe('a saved bet and the builder read a market as the record does (iteration 217)', () => {
+  const match = (/** @type {string} */ market, /** @type {string} */ pick) => ({ id: 'm', home: H, away: A, tips: [{ source: 'sk', market, pick }] })
+  it.each([
+    ['Half-time correct score', '2-1'], ['Correct Score after extra time', '2-1'], ['Corners Asian Handicap', 'Arsenal -0.5'], ['First half Asian handicap', 'Arsenal -0.5'],
+  ])('%s: %s is void and not offered', (market, pick) => {
+    const m = match(market, pick)
+    expect(grade(market, pick, 2, 1)).toBe('void')
+    expect(gradeSlipLeg({ market, pick, home: H, away: A }, { ...m, result: { score: '2-1' } })).toBe('void')
+    expect(selectionOptions(m, 'football', '2027-01-02').some((o) => o.market === market)).toBe(false)
+  })
+  it.each([['Correct Score', '2-1'], ['Asian Handicap', 'Arsenal -0.5']])('%s: %s still is', (market, pick) => {
+    const m = match(market, pick)
+    expect(gradeSlipLeg({ market, pick, home: H, away: A }, { ...m, result: { score: '2-1' } })).toBe('won')
+    expect(selectionOptions(m, 'football', '2027-01-02').some((o) => o.market === market)).toBe(true)
+  })
+  it.each(['1.85 with Betway', 'Odds: 1.85, bet365', 'best odds 1.85', 'via DraftKings', '-150, FanDuel', '+120', '2/1', 'odds correct at time of writing'])('a price note (%s) is left out of the pick', (note) => {
+    expect(read(`Result: Arsenal to win (${note})`)).toEqual(['Result', 'Arsenal to win'])
   })
 })

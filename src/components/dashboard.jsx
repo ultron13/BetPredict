@@ -120,7 +120,7 @@ const SavedList = yourBets((m) => m.SavedList, ({ shown }) => (
   <ul aria-label="Latest saved accumulators">
     {shown.map((s) => (
       <li key={s.id}>
-        <span><strong>{s.name}</strong> <span className="muted">{s.legs.length} selections <span className="is-placeholder" aria-hidden="true">· odds 10.00</span></span></span>
+        <span><strong>{s.name}</strong> <span className="muted">{s.legs.length} {s.legs.length === 1 ? 'selection' : 'selections'} <span className="is-placeholder" aria-hidden="true">· odds 10.00</span></span></span>
         <span className="dash-saved-end is-placeholder" aria-hidden="true"><ResultBadge status="pending" /><button type="button" className="btn btn--ghost" tabIndex={-1}>Open</button></span>
       </li>
     ))}
