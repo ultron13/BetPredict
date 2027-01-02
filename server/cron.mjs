@@ -54,7 +54,7 @@ export function bearerMatches(header, secret) {
 /**
  * The job record calls a run makes (scripts/lib/db.mjs).
  * @typedef {{ createJob(type: string, meta?: object): Promise<{ id: string | number }>,
- *   finishJob(id: string | number, patch: { status: string, error: string | null }): Promise<unknown>,
+ *   finishJob(id: string | number, patch: { status: string, error: string | null, meta?: Record<string, unknown> }): Promise<unknown>,
  *   lastSuccessfulJob?(type: string): Promise<{ startedAt: string } | null> }} CronDb
  */
 
@@ -63,7 +63,7 @@ export function bearerMatches(header, secret) {
  *   secret: string | null,
  *   store: import('./auto-update.mjs').SlateStore & { acquireLock(name: string, owner: string, ttlMs: number): Promise<boolean>, releaseLock(name: string, owner: string): Promise<unknown> },
  *   getDb: () => Promise<CronDb>,
- *   runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
+ *   runStep: (task: string) => Promise<{ exitCode: number, error?: string, suspect?: boolean }>,
  *   tasks?: string[], direct?: Record<string, () => Promise<object>>,
  *   now?: () => Date, minutes?: number, lockTtlMs?: number,
  *   log?: import('../shared/logger.mjs').LogFn,
@@ -139,7 +139,7 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
       // reader after a run is not the one who waits for them (2026-12-15). Never fails the run.
       if (status === 'ok' && afterRun) await Promise.resolve().then(() => afterRun(task)).catch((/** @type {Error} */ e) => log('warn', 'cron_after_run_failed', { task, error: e.message }))
       const durationMs = Date.now() - startedAt
-      if (job && db) await db.finishJob(job.id, { status, error: out.error ?? null }).catch((/** @type {Error} */ e) => log('warn', 'cron_job_record_failed', { task, error: e.message }))
+      if (job && db) await db.finishJob(job.id, { status, error: out.error ?? null, ...(out.suspect ? { meta: { suspect: true } } : {}) }).catch((/** @type {Error} */ e) => log('warn', 'cron_job_record_failed', { task, error: e.message }))
       log(status === 'ok' ? 'info' : 'error', 'cron_finished', { task, status, durationMs, jobId: job?.id ?? null, ...(out.error ? { error: out.error } : {}) })
       // A failed run is a problem document (server/problem.mjs): its numeric status replaces the
       // run's 'error'; the job id, duration and the step's error stay as extension members.
@@ -161,11 +161,11 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
 /**
  * runStep for cronRouter from a refresher: one named step, waited for. Never rejects.
  * @param {import('./refresh.mjs').Refresher} refresher
- * @returns {(task: string) => Promise<{ exitCode: number, error?: string }>}
+ * @returns {(task: string) => Promise<{ exitCode: number, error?: string, suspect?: boolean }>}
  */
 export const stepRunner = (refresher) => async (task) => {
   const run = refresher.start('cron', [task])
   if (!run) return { exitCode: -1, error: 'refresh_running' }
   const last = /** @type {import('./refresh.mjs').LastRun} */ (await run.done)
-  return { exitCode: last.exitCode, ...(last.error ? { error: last.error } : {}) }
+  return { exitCode: last.exitCode, ...(last.error ? { error: last.error } : {}), ...(last.steps.some((s) => s.suspect) ? { suspect: true } : {}) }
 }

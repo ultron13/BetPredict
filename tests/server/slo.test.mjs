@@ -91,6 +91,14 @@ describe('the backup objective (S10-1, S10-3)', () => {
     expect(at(50 * 60 + 1)).toMatchObject({ status: 'breach', objectives: { backup: { status: 'breach' } } })
   })
 
+  it('is missed at once when the newest copy lacks most accounts, without saying how many (iteration 216)', () => {
+    const jobs = [settle, { type: 'cron:backup', status: 'ok', finishedAt: ago(60), meta: { suspect: true } }]
+    const r = at(null, { jobs })
+    expect(r).toMatchObject({ status: 'breach', objectives: { backup: { status: 'breach', note: expect.stringMatching(/Accounts are missing/) } } })
+    expect(JSON.stringify(r.objectives.backup)).not.toMatch(/\d/)
+    expect(at(null, { jobs: [...jobs, { type: 'cron:backup', status: 'ok', finishedAt: ago(5), meta: {} }] }).objectives.backup.status).toBe('ok')
+  })
+
   it('unknown with no successful backup on record; off where no backup is scheduled', () => {
     expect(at(null).objectives.backup).toMatchObject({ status: 'unknown', note: expect.stringMatching(/no successful backup/) })
     const failedOnly = at(null, { jobs: [settle, { type: 'cron:backup', status: 'error', finishedAt: ago(5) }] })

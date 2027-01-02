@@ -1560,6 +1560,19 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **An emptied database is noticed, and its backups no longer push out the good ones (iteration 216, 2027-01-02; release
+  audit F2 and F3).** The free database can restart empty. The hourly run fills in the matches again, the backup objective read
+  "ok" after the next daily copy, and 30 such copies later the last one with accounts was deleted.
+  - `server/backup.mjs` compares each copy's account ids with the last good copy's (ids, as new sign-ups would hide a fall in
+    the number). Fewer than half left: the copy is marked with a `.suspect` file, nothing is deleted, and the objective is a
+    breach, which fails the daily live-site check. Marked copies do not count towards the 30. A copy that cannot be compared is marked too and fails the run.
+  - The comparison is with the stored copies, not with a number in the database, which would be lost with it. So it also works
+    on the first run against copies made before this change.
+  - Found while fixing: `npm run redis:backup-fetch` downloaded the newest copy, which would be the empty one (now the newest
+    good one), and `scripts/redis-backup.sh` deleted old copies in the same way (now exit code 3 and a kept `.suspect.rdb`).
+  - `npm run redis:backup-accept` for accounts deleted on purpose. Runbook: OPERATIONS.md, "Accounts are missing".
+  - *Your own calls*: "No calls to show" while accounts cannot be reached, instead of "No calls yet".
+  - Limit: it is found at the next daily backup, so up to a day late. The lasting database (GO_LIVE 3.2) is still the cure.
 - [x] **Every graded market refuses a condition it does not know (iteration 215, 2027-01-02; release audit F1).** Iteration
   200 turned the rule round for result picks only. Elsewhere a list of known conditions was still used, so a pick was graded on
   its plain part: "Both teams to score twice: Yes" at 2-1 won, "Correct Score 2-1 after extra time" won, and by the market's name

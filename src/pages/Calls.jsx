@@ -100,8 +100,8 @@ export default function Calls({ go }) {
       <div className="page">
         {where}
         <Panel>
-          <EmptyState title="No calls yet">
-            Open a match on {toMatches} before it starts and give your own chance for each result. After the match, this page shows how close you were, beside the bookmaker market. {inAccount ? 'Your calls are kept in your account.' : 'Your calls stay in this browser, or in your account if you sign in.'}
+          <EmptyState title={auth?.unreachable ? 'No calls to show' : 'No calls yet'}>
+            {auth?.unreachable && 'Calls kept in an account are not shown until it can be reached. '}Open a match on {toMatches} before it starts and give your own chance for each result. After the match, this page shows how close you were, beside the bookmaker market. {inAccount ? 'Your calls are kept in your account.' : 'Your calls stay in this browser, or in your account if you sign in.'}
           </EmptyState>
         </Panel>
       </div>

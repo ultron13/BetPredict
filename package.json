@@ -16,6 +16,7 @@
     "redis:dump-restore": "node scripts/redis-dump.mjs restore",
     "redis:keep-breaks": "node scripts/redis-dump.mjs keep-breaks",
     "redis:backup-fetch": "node scripts/backup-fetch.mjs",
+    "redis:backup-accept": "node scripts/backup-fetch.mjs --accept",
     "vercel:rollback-drill": "node scripts/rollback-drill.mjs",
     "loop:branch": "node scripts/loop-branch.mjs",
     "loop:ship": "node scripts/loop-ship.mjs",

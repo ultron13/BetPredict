@@ -21,6 +21,15 @@ function blob(files) {
 }
 
 describe('fetchLatestBackup', () => {
+  it('skips newer copies of an emptied database (iteration 216)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fetch-'))
+    const good = dump('2026-12-09T02:15:00.000Z')
+    const empty = dump('2026-12-10T02:15:00.000Z')
+    const mark = { name: `${empty.name}.suspect`, text: '0 of 4 accounts left', checksumLine: '' }
+    expect(await fetchLatestBackup({ blob: blob([good, empty, mark]), dir, env: { BLOB_READ_WRITE_TOKEN: 't' } })).toEqual({ file: join(dir, good.name), skipped: 1 })
+    await expect(fetchLatestBackup({ blob: blob([empty, mark]), dir, env: { BLOB_READ_WRITE_TOKEN: 't' } })).rejects.toThrow('marked suspect')
+  })
+
   it('downloads the newest dump and its checksum (mode 600), and the result passes readDump', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'fetch-'))
     const older = dump('2026-12-09T02:15:00.000Z')

@@ -37,6 +37,7 @@ fetch at a time.
 | `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check, so that check was counted in this process only (each later check tries Redis again). Logged once per limiter per process (`prefix`, `error`). Alert on it |
 | `push_notices_run` | info | a run of the notices to phones: counts of `devices`, `sent`, `failed`, `removed` (the browser dropped it), `held` (break, or a bet lost), `left` (accounts not reached in time). Never who |
 | `push_refused` / `push_failed` | warn | a push service answered with an error (`host`, `status`) or could not be reached. The next run tries again. `status` 401 or 400 for every device means the key pair or `APP_URL` is wrong |
+| `backup_accounts_missing` | error | the daily backup holds fewer than half of the last good one's accounts. Alert on it; see Incidents |
 | `config_invalid` / `config_warning` | error / warn | startup configuration (the process exits on `config_invalid`) |
 
 **Metrics.** Set `METRICS_TOKEN` and scrape `GET /api/metrics` with `Authorization: Bearer <token>`
@@ -153,6 +154,19 @@ means credential stuffing; one `ip` across many requests means one source guessi
   `docker logs betpredict-redis` (or `docker compose logs redis`), and disk space (AOF growth).
   The site keeps working from its static snapshots (`public/data/*.json`) for reading; sign-in
   and saved bets need Redis.
+- **Accounts are missing** (`slo.objectives.backup` is `breach` with a note about missing data, or `backup_accounts_missing`
+  in the log with `accountsBefore` and `accountsLeft`). The newest backup holds fewer than half of the accounts in the last
+  good one, usually because the database restarted empty. The site looks normal, as the matches come back by themselves, but
+  accounts, saved bets, calls and **self-exclusion breaks are gone**. Found at the next daily backup, so up to a day late.
+  1. Close the site or sign-ups if you can: until it is fixed, people on a break can come back in.
+  2. Nothing is being deleted: the copies stay until a good one is made. `npm run redis:backup-fetch` downloads the newest
+     *good* copy, not the newest one.
+  3. Restore it and set the newer breaks again (BACKUP_AND_RECOVERY.md). Accounts made since the restart are lost by a
+     restore with `--replace`: dump the current database first.
+  4. Call `POST /api/cron/backup` again. With the accounts back, the objective is met. In the first 6 minutes after a
+     restore it can answer `skipped` (`locked`), as the copy holds the lock of the backup that made it: then call again.
+  If the accounts were deleted on purpose, run `npm run redis:backup-accept`, then the backup again. For
+  `scripts/redis-backup.sh` (exit code 3, `*.suspect.rdb`), run it once with `ACCEPT_FEWER_ACCOUNTS=1`.
 - **Stale data (`bp_slate_age_seconds` high).** Admin console → Jobs for the failing step, then
   Sources for a provider returning errors. A provider outage is not fatal: the fetch builds the
   slate from the sources that answer. Re-run with Refresh now.

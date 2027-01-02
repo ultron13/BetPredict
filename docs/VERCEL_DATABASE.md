@@ -135,7 +135,8 @@ started since the backup again with `npm run redis:keep-breaks` (BACKUP_AND_RECO
 - **How:** the `backup-daily` schedule (04:15 Africa/Johannesburg) calls
   `POST /api/cron/backup` (`server/backup.mjs`). It dumps every key, uploads
   `redis/redis-<UTC time>.ndjson` and its `.sha256` (private, never overwritten), and keeps
-  the newest **30**. If it did not succeed, `backup-missed` tries again hourly from 05:15 to
+  the newest **30** good ones. A copy with fewer than half of the last good one's accounts gets a
+  `.suspect` file beside it, and then nothing is deleted (iteration 216). If it did not succeed, `backup-missed` tries again hourly from 05:15 to
   09:15 (iteration 178). A call to `/api/cron/backup` itself always makes a new copy, unless the
   answer is `skipped` (`locked`): then call again.
 - **Proven 2026-12-10:**
@@ -144,7 +145,7 @@ started since the backup again with `npm run redis:keep-breaks` (BACKUP_AND_RECO
   - restored into an empty scratch database, with identical keys and values.
 - **Hobby Blob allowance** (docs, 2026-09-23): 1 GB storage, 10,000 simple and 2,000
   advanced operations, 10 GB transfer a month. The backup uses about 93 advanced
-  operations (2 uploads and 1 list a day) and about 54 MB. Over a limit, Blob stops for 30
+  operations (2 uploads and 1 list a day), one download of a copy a day, and about 54 MB. Over a limit, Blob stops for 30
   days (no charge).
 - **Restore from the newest off-site copy:**
   ```

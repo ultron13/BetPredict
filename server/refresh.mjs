@@ -9,6 +9,7 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { logger } from '../shared/logger.mjs'
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts')
 /** @type {Record<string, Step>} */
@@ -38,7 +39,8 @@ export const IN_PROCESS_STEPS = {
   // V-12: the daily off-site copy of Redis into the private Blob store.
   backup: async () => {
     const [{ runBackup }, store] = await Promise.all([import('./backup.mjs'), import('../scripts/lib/store.mjs')])
-    await runBackup({ getClient: store.getClient })
+    const { suspect } = await runBackup({ getClient: store.getClient, log: logger })
+    return { suspect }
   },
   // Iteration 138: accounts nobody uses (off until the owner chooses the period).
   accounts: async () => {
@@ -53,8 +55,8 @@ export const IN_PROCESS_STEPS = {
 }
 
 /**
- * @typedef {string[] | (() => Promise<void>)} Step a child process's arguments, or a function run in this process
- * @typedef {{ exitCode: number, error?: string }} StepOutcome
+ * @typedef {string[] | (() => Promise<void | { suspect: boolean }>)} Step a child process's arguments, or a function run in this process
+ * @typedef {{ exitCode: number, error?: string, suspect?: boolean }} StepOutcome `suspect`: a backup that lacks most accounts
  * @typedef {{ startedAt: string, endedAt: string, by: string | null, exitCode: number,
  *   steps: Array<{ name: string } & StepOutcome>, error?: string }} LastRun
  * @typedef {{ startedAt: string, by: string | null, pid: number | null, steps: string[], step?: string,
@@ -86,11 +88,11 @@ export function createRefresher({
   // arguments of a child process. Resolves to { exitCode, error? }; never rejects.
   /** @type {(step: Step) => Promise<StepOutcome>} */
   const runStep = (step) => typeof step === 'function' ? runInProcess(step) : spawnStep(step)
-  /** @type {(fn: () => Promise<void>) => Promise<StepOutcome>} */
+  /** @type {(fn: () => Promise<void | { suspect: boolean }>) => Promise<StepOutcome>} */
   const runInProcess = async (fn) => {
     try {
-      await fn()
-      return { exitCode: 0 }
+      const out = (await fn()) || null
+      return { exitCode: 0, ...(out?.suspect ? { suspect: true } : {}) }
     } catch (e) {
       return { exitCode: Number(/** @type {{ exitCode?: unknown } | null} */ (e)?.exitCode) || 1, error: e instanceof Error ? e.message : String(e) }
     }

@@ -239,6 +239,14 @@ describe('signed in (iteration 210)', () => {
     expect(vi.mocked(fetch).mock.calls.filter(([path]) => String(path).startsWith('/api/calls'))).toHaveLength(1)
     expect(stored()).toHaveLength(1)
   })
+  it('does not say there are no calls while the account cannot be reached (iteration 216)', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
+    const { rerender } = render(as(null, <Calls />, { available: false, unreachable: true }))
+    expect(screen.getByText('No calls to show')).toBeInTheDocument()
+    expect(screen.queryByText('No calls yet')).toBeNull()
+    rerender(as(null, <Calls />))
+    expect(screen.getByText('No calls yet')).toBeInTheDocument()
+  })
   it('says so when accounts cannot be reached, and keeps calls in the browser meanwhile', () => {
     otherTab([given()])
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))

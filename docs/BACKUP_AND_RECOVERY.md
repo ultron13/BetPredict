@@ -40,7 +40,9 @@ rehearse their restore the same way.
 **Is it running? (S-10)** On Vercel, `/api/health` → `slo.objectives.backup` and the admin
 Data quality panel show how long ago the last successful backup was.
 - Met within 26 h, missed (look soon) within 50 h, missed after that.
-- "Unknown" means no backup has ever succeeded here.
+- "Unknown" means no backup has ever succeeded here, or the database was emptied since the last one.
+- Missed at once when the newest copy lacks most accounts of the last good one (OPERATIONS.md, "Accounts are missing").
+  While that lasts no old copy is deleted, and the marked copies do not count towards the number kept. Both backup scripts do this.
 - Alert on `breach`. `npm run smoke:prod` fails on it.
 
 ## Restore (rehearsed)

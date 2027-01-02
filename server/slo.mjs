@@ -9,7 +9,8 @@
 //   settlement  how long ago a settle run last succeeded (job `cron:settle`, hourly at :31; where the server updates itself, `settle`).
 //   backup      how long ago the daily backup (job `cron:backup`, 04:15 local) last succeeded
 //               (S-10). Only where a backup is scheduled (the Blob store is connected); elsewhere
-//               "off", like the model.
+//               "off", like the model. Missed too while the newest copy lacks most accounts of the last
+//               good one: the database was probably emptied (iteration 216).
 //   model       how old the published football model's fit is. The gate (M-12) turns a league
 //               off after 14 days; a weekly refit keeps it well inside that. No file is "off",
 //               not a breach: the model is optional.
@@ -37,14 +38,14 @@ const minutesSince = (iso, now) => {
   return Number.isFinite(t) ? Math.max(0, Math.round((now - t) / 60_000)) : null
 }
 
-/** @typedef {{ type?: string, status?: string, finishedAt?: string | null } | null | undefined} JobRecord */
+/** @typedef {{ type?: string, status?: string, finishedAt?: string | null, meta?: Record<string, unknown> } | null | undefined} JobRecord */
 
 /**
  * The newest successful job of `type` among the records, in any order.
  * @param {JobRecord[]} jobs @param {string} type @param {string[]} [done] the statuses that count as success
  */
 const lastOk = (jobs, type, done = ['ok']) => {
-  /** @type {{ finishedAt: string } | null} */
+  /** @type {{ finishedAt: string, meta?: Record<string, unknown> } | null} */
   let best = null
   for (const j of jobs) {
     if (j?.type !== type || !done.includes(String(j.status)) || !j.finishedAt || !Number.isFinite(Date.parse(j.finishedAt))) continue
@@ -97,8 +98,11 @@ export function pipelineSlo({ slateGeneratedAt = null, slateMatches = null, jobs
   if (!backups) backup = { status: 'off', note: 'no scheduled backup on this deployment (BACKUP_AND_RECOVERY.md)' }
   else if (!Array.isArray(jobs)) backup = { status: 'unknown', note: 'job records unavailable' }
   else {
-    const age = minutesSince(lastOk(jobs, 'cron:backup')?.finishedAt, now)
-    backup = age == null
+    const last = lastOk(jobs, 'cron:backup')
+    const age = minutesSince(last?.finishedAt, now)
+    // No numbers here: /api/health is public. They are in the log line `backup_accounts_missing`.
+    if (last?.meta?.suspect) backup = { status: 'breach', note: 'the newest backup lacks data the last good one has; old backups are being kept (docs/OPERATIONS.md, "Accounts are missing")' }
+    else backup = age == null
       ? { status: 'unknown', note: 'no successful backup on record yet' }
       : { status: grade(age, t.backup.okHours * 60, t.backup.warnHours * 60), minutes: age, target: `a successful backup within ${t.backup.okHours} h` }
   }

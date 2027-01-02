@@ -8,11 +8,11 @@ const fillSummaries = vi.fn(async () => ({ status: 'nothing' }))
 const settleRun = vi.fn(async (/** @type {{ store: { closeStore: () => Promise<void> }, dataDir: string }} */ _opts) => ({}))
 vi.mock('../../scripts/fetch-predictions.mjs', () => ({ run: fetchRun, fillSummaries }))
 vi.mock('../../scripts/settle.mjs', () => ({ run: settleRun }))
-const runBackup = vi.fn(async () => ({ status: 'ok' }))
+const runBackup = vi.fn(async () => ({ status: 'ok', suspect: false }))
 vi.mock('../../server/backup.mjs', () => ({ runBackup }))
 
 const { createRefresher, IN_PROCESS_STEPS, STEPS } = await import('../../server/refresh.mjs')
-const { CRON_TASKS } = await import('../../server/cron.mjs')
+const { CRON_TASKS, stepRunner } = await import('../../server/cron.mjs')
 const store = await import('../../scripts/lib/store.mjs')
 
 beforeEach(() => { fetchRun.mockClear(); settleRun.mockClear() })
@@ -94,7 +94,9 @@ describe('V-3 IN_PROCESS_STEPS', () => {
 
   it('V-12 the backup step runs runBackup with the shared store client; its errors fail the step', async () => {
     await IN_PROCESS_STEPS.backup()
-    expect(runBackup).toHaveBeenCalledWith({ getClient: expect.any(Function) })
+    expect(runBackup).toHaveBeenCalledWith({ getClient: expect.any(Function), log: expect.any(Function) })
+    runBackup.mockResolvedValueOnce({ status: 'ok', suspect: true })
+    expect(await stepRunner(createRefresher({ steps: IN_PROCESS_STEPS }))('backup')).toEqual({ exitCode: 0, suspect: true }) // iteration 216
     runBackup.mockRejectedValueOnce(new Error('BLOB_READ_WRITE_TOKEN is not set: connect the backup Blob store'))
     expect(await createRefresher({ steps: IN_PROCESS_STEPS }).start('cron', ['backup']).done).toMatchObject({ exitCode: 1, error: 'BLOB_READ_WRITE_TOKEN is not set: connect the backup Blob store' })
   })

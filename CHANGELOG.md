@@ -19,6 +19,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 - `npm run demo` runs the whole app on one computer with sample matches, without the internet or a deployment.
 
 **Fixed**
+- If the database is ever emptied, the service status says so after the next daily backup, and the good backups are kept. Before, nothing warned and a month later they were gone.
+- *Your own calls* no longer says "No calls yet" while your account cannot be reached.
 - A condition on any pick makes it void, not only on a win: "Both teams to score twice", "Over 2.5 goals with Saka scoring" and "Penalty shootout winner" were graded as the plain pick.
 - A Sportskeeda pick with a condition is shown in the source's own words, and "Over 2.25" is no longer read as "Over 2".
 - Moving your own calls into your account no longer loses them when your sign-in ends at that moment.

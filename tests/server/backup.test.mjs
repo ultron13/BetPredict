@@ -2,13 +2,12 @@
 // 2026-12-10: backups on a different system from the database).
 import { describe, it, expect, vi } from 'vitest'
 import { createHash } from 'node:crypto'
-import { runBackup, BACKUP_PREFIX, BACKUP_KEEP } from '../../server/backup.mjs'
-import { parseDump } from '../../scripts/redis-dump.mjs'
+import { runBackup, acceptBackup, BACKUP_PREFIX, BACKUP_KEEP } from '../../server/backup.mjs'
+import { parseDump, serializeDump } from '../../scripts/redis-dump.mjs'
 import { partial } from '../fixtures.mjs'
 
 /** A Redis with two keys, through the calls dumpRedis makes. */
-function redis() {
-  const data = { 'slate:2026-12-10': '{"slateDate":"2026-12-10"}', 'user:1': '{"id":1}' }
+function redis(data = { 'slate:2026-12-10': '{"slateDate":"2026-12-10"}', 'user:1': '{"id":1}' }) {
   return {
     async *scanIterator() { yield* Object.keys(data) },
     async type() { return 'string' },
@@ -20,7 +19,7 @@ function redis() {
 /** An in-memory private Blob store with put/list/del. */
 function blobStore(initial = []) {
   /** @type {Map<string, { body: string, uploadedAt?: Date, opts?: Record<string, unknown> }>} */
-  const files = new Map(initial.map((p) => [p, { body: 'old', uploadedAt: new Date(0) }]))
+  const files = new Map(initial.map((p) => [p, { body: serializeDump([]).text, uploadedAt: new Date(0) }]))
   return {
     files,
     put: vi.fn(async (pathname, body, opts) => {
@@ -34,6 +33,7 @@ function blobStore(initial = []) {
       const page = all.slice(start, start + 3)
       return { blobs: page.map((pathname) => ({ pathname })), hasMore: start + 3 < all.length, cursor: String(start + 3) }
     }),
+    get: vi.fn(async (p) => (files.has(p) ? { statusCode: 200, stream: new Blob([files.get(p).body]).stream() } : null)),
     del: vi.fn(async (paths) => { for (const p of [].concat(paths)) files.delete(p) }),
   }
 }
@@ -83,5 +83,63 @@ describe('runBackup', () => {
   it('never overwrites an existing backup of the same second', async () => {
     const name = `${BACKUP_PREFIX}redis-2026-12-10T02-15-00Z.ndjson`
     await expect(runBackup({ getClient: async () => partial(redis()), blob: blobStore([name]), env, now: () => at })).rejects.toThrow('exists')
+  })
+})
+
+describe('an emptied database (iteration 216, release audit F2)', () => {
+  /** A database with a slate and these accounts. @param {...(string | number)} ids */
+  const withAccounts = (...ids) => redis(Object.fromEntries([['slate:2026-12-10', '{}'], ...ids.flatMap((id) => [[`user:${id}`, '{}'], [`user:email:${id}@x.test`, String(id)], [`user:${id}:accas`, '{}']])]))
+  /** @param {ReturnType<typeof blobStore>} blob @param {number} day @param {ReturnType<typeof redis>} db @param {number} [keep] */
+  const backup = (blob, day, db, keep = 3, log = () => {}) => runBackup({ getClient: async () => partial(db), blob, env, keep, log, now: () => new Date(Date.UTC(2027, 0, day, 2, 15)) })
+  const kept = (/** @type {ReturnType<typeof blobStore>} */ blob) => [...blob.files.keys()].filter((p) => p.endsWith('.ndjson')).map((p) => Number(p.slice(20, 22)))
+
+  it('is marked, and the good copies are kept however many empty ones follow', async () => {
+    const blob = blobStore()
+    for (const day of [1, 2, 3]) expect(await backup(blob, day, withAccounts(1, 2, 3, 4))).toMatchObject({ suspect: false })
+    const log = vi.fn()
+    expect(await backup(blob, 4, withAccounts(), 3, log)).toMatchObject({ suspect: true, accountsBefore: 4, accountsLeft: 0, deleted: 0 })
+    expect(log).toHaveBeenCalledWith('error', 'backup_accounts_missing', expect.objectContaining({ accountsLeft: 0 }))
+    // New people signing up do not hide that the old accounts are gone.
+    for (const day of [5, 6, 7, 8]) expect(await backup(blob, day, withAccounts(11, 12, 13, 14, 15))).toMatchObject({ suspect: true, deleted: 0 })
+    expect(kept(blob)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    // After a restore the accounts are back: the copies count again, the empty ones not towards the number kept.
+    expect(await backup(blob, 9, withAccounts(1, 2, 3, 4, 11))).toMatchObject({ suspect: false, deleted: 1 })
+    expect(kept(blob)).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
+    for (const day of [10, 11]) await backup(blob, day, withAccounts(1, 2, 3, 4, 11))
+    expect(kept(blob)).toEqual([9, 10, 11])
+    expect([...blob.files.keys()].filter((p) => p.endsWith('.suspect'))).toEqual([]) // marks go with their copy
+  })
+
+  it('half of the accounts left is no alarm, fewer is', async () => {
+    const blob = blobStore()
+    await backup(blob, 1, withAccounts(1, 2, 3, 4))
+    expect(await backup(blob, 2, withAccounts(1, 2))).toMatchObject({ suspect: false, accountsLeft: 2 })
+    expect(await backup(blob, 3, withAccounts())).toMatchObject({ suspect: true })
+  })
+
+  it('the owner can accept a fall that was meant', async () => {
+    const blob = blobStore()
+    await backup(blob, 1, withAccounts(1, 2, 3))
+    await expect(acceptBackup({ blob, env })).rejects.toThrow('not marked')
+    await backup(blob, 2, withAccounts(1))
+    expect(await acceptBackup({ blob, env })).toEqual({ accepted: `${BACKUP_PREFIX}redis-2027-01-02T02-15-00Z.ndjson` })
+    expect(await backup(blob, 3, withAccounts(1))).toMatchObject({ suspect: false, accountsBefore: 1 })
+  })
+
+  it('a last good copy that cannot be read fails the run, after saving a marked copy and deleting nothing', async () => {
+    const blob = blobStore()
+    for (const day of [1, 2, 3]) await backup(blob, day, withAccounts(1))
+    blob.get.mockResolvedValueOnce(null)
+    await expect(backup(blob, 4, withAccounts(1))).rejects.toThrow(/saved, but not compared/)
+    expect(kept(blob)).toEqual([1, 2, 3, 4])
+    expect(blob.files.has(`${BACKUP_PREFIX}redis-2027-01-04T02-15-00Z.ndjson.suspect`)).toBe(true)
+  })
+
+  it('the mark is stored before the copy, so a run cut off in between leaves no unmarked one', async () => {
+    const blob = blobStore()
+    await backup(blob, 1, withAccounts(1))
+    blob.put.mockClear()
+    await backup(blob, 2, withAccounts())
+    expect(blob.put.mock.calls.map(([p]) => p.replace(/^.*ndjson/, ''))).toEqual(['.suspect', '', '.sha256'])
   })
 })
