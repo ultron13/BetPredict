@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
+- Paste a placed bet: copy your bet's text from your bookmaker into the builder, check the matches found, and track it.
 - Your own calls: give your own chance for each result of a match before kick-off, then see how close you were beside the bookmaker market. Practice only. Signed in, they are kept in your account and follow you to other devices; signed out, in your browser. Results are added to saved calls every day, also when you stay away.
 - "Add to calendar" on an opened match, on the matches you follow and on an accumulator saves the kick-offs as a file for your own calendar: teams and times only.
 - The bet tracker points out open bets that share a match, with what is staked on them: they are not separate chances.

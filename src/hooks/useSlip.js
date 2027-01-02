@@ -425,7 +425,10 @@ export function useSlipState({ user = null, remote = remoteAccumulators, unreach
     return { ...s, totalOdds: same ? s.totalOdds ?? null : null, ...clean }
   }), [update])
   /** Load legs from elsewhere (e.g. a BetPredict accumulator) as a new, unsaved slip. */
-  const loadLegs = useCallback((/** @type {unknown[]} */ legs, name = '') => load({ ...EMPTY_SLIP, ...sanitizeSlip({ legs }), name: cleanName(name) }), [load])
+  const loadLegs = useCallback(
+    (/** @type {unknown[]} */ legs, name = '', /** @type {{ stake?: number | null, currency?: string, totalOdds?: number | null }} */ bet = {}) => load({ ...EMPTY_SLIP, ...sanitizeSlip({ legs, ...bet }), name: cleanName(name) }),
+    [load],
+  )
 
   const undo = useCallback(() => {
     const prev = history.current.at(-1)
@@ -537,7 +540,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators, unreach
 }
 
 /** @param {string} date */
-const isSlateFor = (date) =>
+export const isSlateFor = (date) =>
   /** @param {unknown} d @returns {d is import('../../scripts/lib/slate.mjs').SlSlate} */
   (d) => {
     const s = /** @type {{ sports?: unknown, slateDate?: unknown } | null} */ (d)

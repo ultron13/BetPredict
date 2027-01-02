@@ -28,7 +28,7 @@ export * from './slip-fields.mjs'
  * @typedef {import('./predictions.mjs').Tip} Tip
  * @typedef {import('./models/score-matrix.mjs').MarketSpec} MarketSpec
  * @typedef {{ lambda: number, mu: number, rho: number }} GoalRates
- * @typedef {'agree' | 'expert' | 'model' | 'market' | 'derived'} SlipTier
+ * @typedef {'agree' | 'expert' | 'model' | 'market' | 'derived' | 'own'} SlipTier
  * @typedef {import('./accumulators.mjs').AccMatch & { totals?: { line?: number, over?: number, under?: number } | null }} SlipMatch
  * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: SlipMatch[] }> }} SlipSlate
  * @typedef {{ market: string | null, pick: string, backers: string[], tier: SlipTier, prob: number | null, probFrom: string | null, odds: number | null, oddsKind: string | null, highUncertainty?: boolean }} OptionCore

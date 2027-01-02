@@ -1,0 +1,12 @@
+/* Paste a placed bet (iteration 218), in the builder. */
+.paste-bet textarea { display: block; width: 100%; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--field-line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
+.paste-bet form .muted { margin: 0 0 10px; }
+.paste-status { margin-left: 10px; }
+.paste-found { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.paste-found > .btn { margin-top: 10px; }
+.paste-found h3 { margin: 0 0 8px; font-size: 15px; }
+.paste-list { margin: 0 0 12px; padding-left: 22px; }
+.paste-list > li { padding: 8px 0; }
+.paste-list p { margin: 2px 0; overflow-wrap: anywhere; }
+.paste-list .select { max-width: 100%; }
+.paste-why { color: var(--pending); }

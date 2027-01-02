@@ -1560,6 +1560,17 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Paste a placed bet (iteration 218, 2027-01-02; product idea 8).** A panel in the builder takes the text of a bet
+  placed elsewhere. `shared/paste-bet.mjs` finds "Home v Away" in the slates (three days back to the last one ahead) and reads market,
+  pick, price, stake and total odds by fixed rules; the person checks the list and opens it in the builder. No AI, nothing sent or kept.
+  - **Nothing is guessed:** a word of condition, an unknown market, picks that could belong to either match, two matches with the
+    same teams, "R1,000" and a handicap of no stated kind are all left to the person with the reason. Free bets and systems give no stake.
+  - **A bet with a selection missing** opens without its stake and total odds, after a warning: it could show as won when it lost.
+    The text's own count and total odds are compared with what was found.
+  - A pick no source made is a new tier, `own` ("From your bet"), with the person's price; the builder's list keeps it chosen.
+  - Tests: `tests/shared/paste-bet.test.mjs`, five in `tests/ui/`, one browser test with axe.
+  - **Debt:** the layouts are made up; no real bookmaker's text has been tried. Teams on separate lines, fractional prices, and matches
+    outside these days are not read. The bet is dated when it is tracked, not when it was placed.
 - [x] **Review of iterations 212 to 216: six faults found and fixed (iteration 217, 2027-01-02).** Each was run first.
   Nothing was found in 212, and one wording fault beside 213. By the assistant that wrote the code, without a second reviewer.
   - **A saved bet was graded where the record is void (older than 212; missed by 86 and 215).** `isCorrectScore` and

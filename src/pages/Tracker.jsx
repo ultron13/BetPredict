@@ -266,7 +266,7 @@ function MyBets({ slate, go }) {
         action={<button type="button" className="btn" onClick={() => go('/builder')}><Calculator {...ICON} /> Open the builder</button>}
       >
         Press “Save &amp; track as placed” in the builder, or “Track as placed” on a BetPredict accumulator.
-        The bet is graded automatically as its matches finish.
+        For a bet placed elsewhere, press “Paste a placed bet” in the builder. The bet is graded automatically as its matches finish.
       </EmptyState>
     )
   }

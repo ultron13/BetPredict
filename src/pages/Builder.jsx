@@ -2,10 +2,11 @@
 // from the assistant); odds and returns are calculated here, never invented.
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RgLink } from '../components/rg.jsx'
-import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
+import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket, ClipboardPaste } from 'lucide-react'
 import { SectionHeading, Panel, EmptyState, ICON, IconButton, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
 import { NumbersLink } from '../components/NumbersLink.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
+import PasteBet from '../components/PasteBet.jsx'
 import CompareAccumulators from '../components/CompareAccumulators.jsx'
 import { MAX_COMPARE } from '../../shared/compare.mjs'
 import { SearchBar, Select } from '../components/filters.jsx'
@@ -35,7 +36,7 @@ const legNote = (/** @type {string | null | undefined} */ market) => (isHighUnce
   : market === DRAW_NO_BET ? 'A draw refunds this selection (it counts as 1.00).'
     : isAsianHandicap(market) ? 'Quarter lines can half win or half lose.' : null)
 /** @type {Record<string, string>} */
-const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert', model: 'Model only', market: 'Bookmaker market only', derived: 'From probability strip' }
+const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert', model: 'Model only', market: 'Bookmaker market only', derived: 'From probability strip', own: 'From your bet' }
 const MARKET_OPTIONS = [['any', 'Any market'], ['result', 'Match result'], ['double_chance', 'Double chance'], ['draw_no_bet', 'Draw no bet'], ['btts', 'Both teams to score'], ['totals', 'Totals'], ['correct_score', 'Correct score (high uncertainty)'], ['asian_handicap', 'Asian handicap']]
 const CHANCE_OPTIONS = [['0', 'Any chance'], ['0.5', '50%+'], ['0.6', '60%+'], ['0.7', '70%+']]
 const PAGE = 20
@@ -117,9 +118,13 @@ function LegRow({ leg, index, grade, slate, slipApi, onRemove }) {
   const alternatives = useMemo(() => {
     if (!slate || slate.slateDate !== leg.date) return []
     const m = slate.sports.find((s) => s.key === sport)?.matches.find((x) => x.id === leg.matchId)
+    /** @type {Array<{ key: string, market?: string | null, pick?: unknown }>} */
+    const listed = m && !m.result ? dedupeByOutcome(selectionOptions(m, sport, slate.slateDate), key) : []
+    // A pick of the person's own (a pasted bet) is on no list: it stays the one chosen.
+    if (listed.length && !listed.some((o) => o.key === key)) listed.unshift({ key, market: leg.market, pick: leg.pick })
     // Not those another leg already has: one selection twice would multiply its price by itself.
     const others = new Set(slipApi.slip.legs.map((l) => l.key).filter((k) => k !== key))
-    return m && !m.result ? dedupeByOutcome(selectionOptions(m, sport, slate.slateDate), key).filter((o) => !others.has(o.key)) : []
+    return listed.filter((o) => !others.has(o.key))
   }, [slate, leg, key, sport, slipApi.slip.legs])
   const own = isValidOdds(leg.userOdds)
   const format = useOddsFormat()
@@ -142,7 +147,7 @@ function LegRow({ leg, index, grade, slate, slipApi, onRemove }) {
             label={`Selection for ${leg.home} v ${leg.away}`}
             value={key}
             options={alternatives.map((o) => [o.key, `${o.market}: ${o.pick}`])}
-            onChange={(k) => { const o = alternatives.find((x) => x.key === k); if (o) slipApi.replace(key, o) }}
+            onChange={(k) => { const o = alternatives.find((x) => x.key === k); if (o && k !== key) slipApi.replace(key, o) }}
           />
         ) : (
           <p className="leg-pick"><span className="muted">{leg.market}:</span> <strong>{String(leg.pick ?? '')}</strong></p>
@@ -502,6 +507,11 @@ export default function Builder({ slate, onAsk, go, upcoming, retainedDates, tod
   // Until the slate is in, its date is unknown: asking for the legs' days now would fetch
   // today's slate a second time beside the one loading.
   const slates = useSlates(slate ? dates : [], slate)
+  const [pasting, setPasting] = useState(false)
+  const pasteButton = useRef(/** @type {HTMLButtonElement | null} */ (null))
+  const focusAfter = useFocusAfter()
+  const days = [...retainedDates?.flatMap((d) => d?.date ?? []) ?? [], ...upcoming?.map((u) => u.date) ?? []]
+  const closePaste = (/** @type {() => HTMLElement | null} */ next) => { focusAfter(next); setPasting(false) }
   return (
     <div className="page">
       <div className="toolbar">
@@ -509,12 +519,19 @@ export default function Builder({ slate, onAsk, go, upcoming, retainedDates, tod
           Build your own accumulator from the day's predictions. The accumulator you are building stays in this browser;
           saved accumulators {slipApi.sync && slipApi.sync.status !== 'local' ? 'are kept in your account' : 'stay in this browser until you sign in'}.
         </p>
+        <button ref={pasteButton} type="button" className="btn" aria-expanded={pasting} onClick={() => setPasting((on) => !on)}><ClipboardPaste {...ICON} /> Paste a placed bet</button>
         {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles {...ICON} /> Build with the assistant</button>}
         {/* Iteration 70: while the assistant's status loads (undefined), hold the button's place, as
             the Overview's quick actions do. At 375 px it wraps to a row of its own, and arriving
             late it pushed the whole builder down 56 px (CLS 0.056 of 0.062; 0.095 on CI). */}
         {onAsk === undefined && <span className="btn is-placeholder" aria-hidden="true"><Sparkles {...ICON} /> Build with the assistant</span>}
       </div>
+      {pasting && (
+        <PasteBet
+          slate={slate} days={days} today={today ?? slate?.slateDate ?? ''} slipApi={slipApi}
+          onClose={() => closePaste(() => pasteButton.current)} onDone={() => closePaste(() => document.getElementById('slip-title'))}
+        />
+      )}
       <div className="builder-grid">
         <SlipPanel slate={slate} slipApi={slipApi} slates={slates} go={go} />
         {slate

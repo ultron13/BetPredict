@@ -61,7 +61,7 @@ const FLOOR = [
   'src/components/StaleSlateNotice.jsx', 'src/components/SyncNotice.jsx', 'src/components/TicketsPosted.jsx',
   'src/components/rg.jsx', 'src/components/scores.jsx', 'src/components/ui.jsx', 'src/components/value.jsx',
   // The match list (iteration 38).
-  'src/components/MatchRow.jsx', 'src/components/filters.jsx', 'src/components/DaySwitch.jsx', 'src/components/AppLink.jsx', 'src/components/YourCall.jsx', 'src/hooks/useCalls.js', 'src/pages/Calls.jsx', 'src/components/predictions.jsx',
+  'src/components/MatchRow.jsx', 'src/components/filters.jsx', 'src/components/DaySwitch.jsx', 'src/components/AppLink.jsx', 'src/components/YourCall.jsx', 'src/components/PasteBet.jsx', 'shared/paste-bet.mjs', 'src/hooks/useCalls.js', 'src/pages/Calls.jsx', 'src/components/predictions.jsx',
   // The account and assistant components (iteration 39).
   'src/components/AccountDialogs.jsx', 'src/components/AccountMenu.jsx', 'src/components/AssistantPanel.jsx',
   'src/components/ConversationHistory.jsx',

@@ -372,6 +372,10 @@ code or an outbound bet action.
 
 ## Accumulator builder and the assistant's tools
 
+**Paste a placed bet** (iteration 218) reads the text of a bet placed elsewhere, shows the matches, picks and prices found
+for checking, and opens them in the builder. Nothing is guessed: a pick it cannot read is chosen from a list, and the stake
+is left out while a selection is missing. The text is not sent or kept.
+
 The **Accumulator builder** (`/builder`, with a selection counter in the top bar) is the user's own
 accumulator, or "slip". The slip being built is kept in the browser's `localStorage`. Saved
 accumulators (including tracked bets) are kept in `localStorage` when signed out, and in the
@@ -639,6 +643,7 @@ Code layout:
 - `server/slip-tools.mjs` — the assistant's tools (fixtures, match predictions and statistics, search selections, build / edit / calculate the accumulator, stake, saved accumulators), with schema validation of every call.
 - `shared/slip.mjs` — a slip's odds, returns and grading. Its checks and cleaning are in `shared/slip-fields.mjs`, the part every page loads.
 - `shared/selections.mjs` — what can go on a slip: a match's selections, search, rule-based auto-build, and the copied text.
+- `shared/paste-bet.mjs` — reads the pasted text of a bet already placed (`src/components/PasteBet.jsx`), by rules and in the browser; what is not certain is left for the person.
 - `shared/wilson.mjs` — the 95% range beside every hit rate, without the rest of `metrics.mjs`.
 - `shared/bet-history.mjs` — the Tracker's reports: periods, highlights, running profit, record by size and category.
 - `src/` — React app: `lib/` (pure derivations), `hooks/` (data + routing), `components/`, `pages/`.

@@ -177,6 +177,7 @@
     "src/components/DaySwitch.jsx",
     "src/components/AppLink.jsx",
     "src/components/YourCall.jsx",
+    "src/components/PasteBet.jsx",
     "src/hooks/useCalls.js",
     "src/pages/Calls.jsx",
     "src/components/predictions.jsx",

@@ -101,7 +101,7 @@ export function sanitizeSlip(input) {
       date: str(l.date, 10), sport: str(l.sport, 40), matchId: str(l.matchId, 200), home: str(l.home), away: str(l.away),
       kickoff: str(l.kickoff, 20), market: str(l.market, 60), pick: str(l.pick), group: str(l.group, 40),
       backers,
-      tier: shownTier(oneOf(l.tier, ['agree', 'expert', 'model', 'market', 'derived']) ?? 'model', backers),
+      tier: shownTier(oneOf(l.tier, ['agree', 'expert', 'model', 'market', 'derived', 'own']) ?? 'model', backers),
       prob: prob != null && prob > 0 && prob < 1 ? prob : null,
       probFrom: oneOf(l.probFrom, ['market', 'model', 'market-goals', 'season']),
       odds: isValidOdds(l.odds) ? l.odds : null,

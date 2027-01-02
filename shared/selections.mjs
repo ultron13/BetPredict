@@ -162,15 +162,30 @@ export function selectionOptions(match, sport, date) {
     }
   })
   opts.push(...doubleChanceOptions(match), ...drawNoBetOptions(match))
+  return opts.map((o) => asSelection(o, match, sport, date))
+}
+
+/** @param {OptionCore} o @param {SlipMatch} match @param {string} sport @param {string} date @returns {Selection} */
+function asSelection(o, match, sport, date) {
   const goals = goalRates(match.goals)
-  return opts.map((o) => {
-    /** @type {Omit<Selection, 'key'>} */
-    const leg = {
-      ...o, date, sport, matchId: match.id, home: match.home, away: match.away,
-      kickoff: match.kickoff || null, ...(match.kickoffUtc ? { kickoffUtc: match.kickoffUtc } : {}), group: slipGroup(o.market), ...(goals ? { goals } : {}),
-    }
-    return { ...leg, key: selectionKey(leg) }
-  })
+  /** @type {Omit<Selection, 'key'>} */
+  const leg = {
+    ...o, date, sport, matchId: match.id, home: match.home, away: match.away,
+    kickoff: match.kickoff || null, ...(match.kickoffUtc ? { kickoffUtc: match.kickoffUtc } : {}), group: slipGroup(o.market), ...(goals ? { goals } : {}),
+  }
+  return { ...leg, key: selectionKey(leg) }
+}
+
+/**
+ * A selection nobody here predicted, from a bet the person placed elsewhere (shared/paste-bet.mjs): no price of ours.
+ * @param {SlipMatch} match @param {string} sport @param {string} date @param {string} market @param {string} pick
+ */
+export function ownSelection(match, sport, date, market, pick) {
+  const special = isCorrectScore(market) || isAsianHandicap(market) || market === DOUBLE_CHANCE || market === DRAW_NO_BET
+  const est = special
+    ? matrixEstimate(goalRates(match.goals), legSpec({ market, pick, home: match.home, away: match.away }))
+    : estimateProb(match, market, pick)
+  return asSelection({ market, pick, backers: [], tier: 'own', prob: est?.prob ?? null, probFrom: est?.from ?? null, odds: null, oddsKind: null }, match, sport, date)
 }
 
 /**
