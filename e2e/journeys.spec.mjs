@@ -64,6 +64,24 @@ test('an opened match shows its details at once, and a failed download can be tr
   await other.close()
 })
 
+// Iteration 213: a visitor's own bets are for those who have some. (The odds and grading themselves, slip-*.js, still
+// come for everybody once the page is drawn: "Open in builder" gets them ready.)
+test('the Overview loads the part for your bets only when you have some', async ({ page }) => {
+  const asked = /** @type {string[]} */ ([])
+  page.on('request', (r) => { if (/\/assets\/YourBets-/.test(r.url())) asked.push(r.url()) })
+  await adult(page)
+  await page.goto('/')
+  const bets = page.getByRole('region', { name: 'Your bets' })
+  await expect(bets.getByText('No tracked bets')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(asked).toEqual([])
+  const leg = { date: '2026-12-01', sport: 'football', matchId: 'x', home: 'Roma', away: 'Lazio', market: 'Match Result', pick: 'Roma to win', odds: 2 }
+  await page.evaluate((l) => window.localStorage.setItem('betpredict.saved.v1', JSON.stringify([{ id: 'a', name: 'Mine', legs: [l], stake: 10, currency: 'R', savedAt: '2026-12-01T09:00:00Z', placedAt: '2026-12-01T09:00:00Z' }])), leg)
+  await page.reload()
+  await expect(bets.getByText('No tracked bet has settled yet.')).toBeVisible()
+  expect(asked.length).toBeGreaterThan(0)
+})
+
 test('E2E-M13 model provenance and frequency framing (M-35): where model numbers come from, as x in 10; Sources credits the data', async ({ page }) => {
   await adult(page)
   await page.goto('/predictions')

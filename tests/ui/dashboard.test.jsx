@@ -75,7 +75,7 @@ describe('YourBetsPanel', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('shows profit, ROI, hit rate and the latest win', () => {
+  it('shows profit, ROI, hit rate and the latest win', async () => {
     const s = slate(D, [{ key: 'football', name: 'Football', matches: [
       match({ id: 'w', home: 'Arsenal', away: 'Chelsea', result: { status: 'won', score: '2-0' } }),
       match({ id: 'p', home: 'Derby', away: 'Stoke' }),
@@ -87,12 +87,13 @@ describe('YourBetsPanel', () => {
     ]))
     render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
     const panel = screen.getByRole('region', { name: 'Your bets' })
+    await within(panel).findByText('Sunday double')
     const dd = within(panel).getAllByRole('definition').map((d) => d.textContent)
     expect(dd).toEqual(['+R100.00', '200% n = 1 · small sample', '100% n = 1 · small sample', '1'])
     expect(panel).toHaveTextContent('Latest settled bet: Sunday double, won · +R100.00')
   })
 
-  it('does not add up profit across different currencies', () => {
+  it('does not add up profit across different currencies', async () => {
     const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'w', home: 'Arsenal', away: 'Chelsea', result: { status: 'won', score: '2-0' } })] }])
     const leg = { date: D, sport: 'football', matchId: 'w', home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win', odds: 2 }
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([
@@ -100,6 +101,7 @@ describe('YourBetsPanel', () => {
       { id: 'b', name: 'Pound', legs: [leg], stake: 5, currency: '£', savedAt: 'x', placedAt: '2026-12-04T10:00:00Z' },
     ]))
     render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
+    await screen.findByText('mixed currencies')
     expect(screen.getAllByRole('definition')[0]).toHaveTextContent('— mixed currencies')
   })
 })
@@ -244,7 +246,8 @@ describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
     }
     const go = vi.fn()
     render(<SlateContext.Provider value={slateCtx({ sources: s.sources })}><Signed><YourBetsPanel slate={s} go={go} /></Signed></SlateContext.Provider>)
-    const list = await screen.findByRole('list', { name: 'Latest saved accumulators' })
+    await screen.findByRole('button', { name: 'Open Weekend punt in the builder' })
+    const list = screen.getByRole('list', { name: 'Latest saved accumulators' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(1) // the placed one is a tracked bet, not listed here
     expect(items[0]).toHaveTextContent('Weekend punt')
@@ -265,7 +268,7 @@ describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
     const { unmount } = render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
     expect(within(screen.getByRole('list', { name: 'Latest saved accumulators' })).getAllByRole('listitem')).toHaveLength(DASH_SAVED)
     expect(screen.getByText('(5)')).toBeInTheDocument()
-    expect(screen.getAllByText(/not every selection has a price/)).toHaveLength(DASH_SAVED)
+    expect(await screen.findAllByText(/not every selection has a price/)).toHaveLength(DASH_SAVED)
     unmount()
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([entry(1, '2026-12-04T09:00:00.000Z')]))
     render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
@@ -294,8 +297,7 @@ describe('UI-DASH-03 saved accumulators with grades, and a sign-in prompt when s
 
   it('each saved accumulator shows its grade from final scores', async () => {
     await setup({ user: null, settle: true })
-    const item = within(screen.getByRole('list', { name: 'Latest saved accumulators' })).getByRole('listitem')
-    expect(within(item).getByText('Lost')).toBeInTheDocument()
+    expect(await within(screen.getByRole('list', { name: 'Latest saved accumulators' })).findByText('Lost')).toBeInTheDocument()
   })
 
   it('an open one is pending', async () => {

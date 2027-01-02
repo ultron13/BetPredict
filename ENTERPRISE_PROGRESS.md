@@ -1560,6 +1560,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Main script trimmed: 115.0 to 111.4 kB gzipped (iteration 213, 2027-01-02).** 7.1 kB of its 118.5 kB budget is free.
+  - The odds and grading of a visitor's own bets (`shared/slip.mjs`, `src/components/YourBets.jsx`) load apart (5.0 kB): as the app
+    starts when this browser holds any bets. For others the grading comes once the page is drawn, with what "Open in builder" gets ready. What every page needs of a slip, its checks and
+    cleaning, is `shared/slip-fields.mjs`; every line of the old file but its imports is in one of the two.
+  - Measured with the part 2.5 s late, at 375 and 1280 px: "Your bets" keeps its exact height and nothing shifts. A failed download offers
+    to try again. A `room` in `lazyParts` may now depend on what it will hold.
+  - Next candidate: the Overview and Predictions pages apart from each other.
 - [x] **Review of iterations 209 to 211, and the clean-up job (iteration 212, 2027-01-01).** Five faults fixed, each with a test:
   - On a self-hosted server the daily account job answered ok and did nothing: it had no such step, and a step that is missing
     was left out without a word. It has the step now, and a missing one fails the run.
@@ -1618,8 +1625,7 @@ running fully in production. Not out of scope; not to be started early.
   - `shared/wilson.mjs`: the 95% range needs one number, which the browser worked out with the normal quantile and the gamma function
     (1.0 kB). A test holds it equal to the computed one. `src/lib/providers.js` and `DaySwitch.jsx` are files of their own (0.9 kB).
   - Nothing else changed: every line of the old `slip.mjs` but its imports is in one of the two files.
-  - Next candidates: the grading of saved bets (about 5 kB, only for people who have some; it needs a kept place on the Overview so
-    nothing jumps), and the Overview and Predictions pages apart from each other.
+  - Next candidates: the grading of saved bets (done in 213), and the Overview and Predictions pages apart from each other.
 - [x] **A time limit on every database command (iteration 205, 2027-01-01).** Measured with a frozen Redis (`SIGSTOP`): a request
   waited for good. `store.mjs` `withCommandLimit` wraps the shared client, so every command, transaction and scan has 10 s; the
   greeting after a connect (SELECT, AUTH), which node-redis does not limit, has the same. When a limit passes, the connection is closed

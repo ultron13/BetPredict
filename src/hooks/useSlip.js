@@ -4,7 +4,7 @@
 // against what the server holds and sent as create / update / delete. The browser copy
 // is left untouched while signed in, so signing out restores it, and it can be imported.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { sanitizeSlip, cleanResults, isValidCashOut, MAX_LEGS, isValidOdds, isValidTotalOdds, isValidStake, CURRENCIES } from '../../shared/slip.mjs'
+import { sanitizeSlip, cleanResults, isValidCashOut, MAX_LEGS, isValidOdds, isValidTotalOdds, isValidStake, CURRENCIES } from '../../shared/slip-fields.mjs'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { loadWithFallback, slateUrls } from '../lib/api.js'
 import { remoteAccumulators, syncFields } from '../lib/accumulators.js'

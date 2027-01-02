@@ -41,6 +41,12 @@ describe('lazyParts', () => {
     expect(await screen.findByText('Hello Ann')).toBeTruthy()
     expect(load).toHaveBeenCalledTimes(2)
   })
+  it('keeps a place that depends on what it will show (iteration 213)', async () => {
+    const Part = lazyParts(async () => ({ Hello }), () => false)((m) => m.Hello, ({ name }) => <p>room for {name}</p>)
+    render(<Part name="Ann" />)
+    expect(screen.getByText('room for Ann')).toBeTruthy()
+    expect(await screen.findByText('Hello Ann')).toBeTruthy()
+  })
   it('without a place of its own it is left out, and tried again when next shown', async () => {
     const load = vi.fn(async () => ({ Hello })).mockRejectedValueOnce(new Error('gone'))
     const Part = lazyParts(load, () => false)((m) => m.Hello)

@@ -164,6 +164,7 @@
     "src/components/HoldScreen.jsx",
     "src/components/SelfExclusion.jsx",
     "src/components/SettledBanner.jsx",
+    "src/components/YourBets.jsx",
     "src/components/StaleSlateNotice.jsx",
     "src/components/SyncNotice.jsx",
     "src/components/TicketsPosted.jsx",

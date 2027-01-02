@@ -1,7 +1,7 @@
 // Client for the signed-in user's saved accumulators (server/accumulators.mjs).
 
 import { ApiError, apiCall as call, idempotencyKey } from './http.js'
-import { sanitizeSlip, isValidCashOut } from '../../shared/slip.mjs'
+import { sanitizeSlip, isValidCashOut } from '../../shared/slip-fields.mjs'
 
 export { ApiError as SyncError }
 

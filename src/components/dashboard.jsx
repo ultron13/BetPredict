@@ -7,14 +7,12 @@ import { Panel, EmptyState, ICON } from './ui.jsx'
 import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge, SourceBadge, useSlateContext } from './predictions.jsx'
 import { independentSources } from '../../shared/aggregate.mjs'
-import { useSlipContext, useSlates } from '../hooks/useSlip.js'
+import { SAVED_KEY, useSlipContext } from '../hooks/useSlip.js'
 import { useAccountAway, useAuth } from '../hooks/useAuth.js'
 import { AuthDialog } from './AccountMenu.jsx'
-import { useTrackedBets } from '../hooks/useTrackedBets.js'
-import { fmtMoney as money } from '../../shared/slip.mjs'
-import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
+import { lazyParts } from '../lib/lazyPart.jsx'
 import { TIER_LABEL, gradeAccumulator, oneIn, hasModelOn, probFromLabel, strongestPicks } from '../../shared/accumulators.mjs'
-import { fmtDateShort, fmtPct, slateToday } from '../lib/format.js'
+import { fmtDateShort, slateToday } from '../lib/format.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { noTicketText } from '../lib/ticketText.js'
 import { nText, ratePct } from '../lib/analytics.js'
@@ -26,9 +24,6 @@ import TicketsPosted from './TicketsPosted.jsx'
  * @typedef {(path: string) => void} Go
  * @typedef {{ accumulators?: Record<string, { won: number, lost: number }>, mixedAccumulators?: Record<string, { won: number, lost: number }> }} AccaRecordStats the part of /api/stats the record line reads
  */
-
-/** @param {number} n @param {string | undefined} c */
-const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`
 
 /**
  * The strongest picks still to start, first on the page (O-3, 2026-12-22: a new visitor saw six
@@ -107,45 +102,30 @@ export function QuickActions({ go, onAsk }) {
   )
 }
 
-/** @param {{ slate: ViewSlate, go: Go }} props */
-function YourBetsBody({ slate, go }) {
-  const away = useAccountAway(useSlipContext())
-  const bets = useTrackedBets(slate)
-  const sum = trackerSummary(bets)
-  const currency = bets.find((b) => b.currency)?.currency ?? ''
-  const mixed = new Set(bets.filter((b) => b.stake).map((b) => b.currency)).size > 1
-  const last = bets.find((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status))
-  const how = { won: 'won', lost: 'lost', void: 'void', cashed: 'cashed out' }[last?.status ?? ''] ?? ''
-  if (!bets.length && away) return <EmptyState title="No tracked bets to show">Bets kept in an account are not shown until it can be reached.</EmptyState>
-  if (!bets.length) {
-    return (
-      <EmptyState title="No tracked bets" action={<button type="button" className="btn" onClick={() => go('/builder')}>Open the builder</button>}>
-        Save an accumulator and mark it as placed to follow its result, profit and ROI here.
-      </EmptyState>
-    )
-  }
-  const settled = sum.won + sum.lost
-  return (
-    <>
-      <dl className="mini-figures">
-        <div>
-          <dt>Profit / loss</dt>
-          {mixed
-            ? <dd className="num">— <small className="muted">mixed currencies</small></dd>
-            : <dd className={`num ${sum.profit > 0 ? 'pos' : sum.profit < 0 ? 'neg' : ''}`}>{signed(sum.profit, currency)}</dd>}
-        </div>
-        <div><dt>ROI</dt><dd className="num">{sum.roi != null ? fmtPct(sum.roi) : '—'} <small className="muted">{nText(sum.settledWithStake)}</small></dd></div>
-        <div><dt>Hit rate</dt><dd className="num">{sum.hitRate != null ? fmtPct(sum.hitRate) : '—'} <small className="muted">{nText(settled)}</small></dd></div>
-        <div><dt>Pending</dt><dd className="num">{sum.pending}</dd></div>
-      </dl>
-      <p className="dash-line">
-        {last
-          ? <>Latest settled bet: <strong>{last.name}</strong>, {how}{last.profit != null && <> · {signed(last.profit, last.currency)}</>}</>
-          : <span className="muted">No tracked bet has settled yet.</span>}
-      </p>
-    </>
-  )
-}
+// A visitor's own bets, with their odds and grading (slip.mjs), are for those who have some, so they load apart from
+// the main script; early when this browser holds any (iteration 213). Each keeps the room it will fill.
+const yourBets = lazyParts(() => import('./YourBets.jsx'), () => {
+  try { return window.location.pathname === '/' && Number(window.localStorage.getItem(SAVED_KEY)?.length) > 2 } catch { return false }
+})
+const TrackedBets = yourBets((m) => m.TrackedBets, (
+  <div>
+    <span className="sr-only">Loading your bets</span>
+    <dl className="mini-figures is-placeholder" aria-hidden="true">
+      {['Profit / loss', 'ROI', 'Hit rate', 'Pending'].map((t, i) => <div key={t}><dt>{t}</dt><dd>0{i === 1 || i === 2 ? <> <small>n = 0</small></> : null}</dd></div>)}
+    </dl>
+    <p className="dash-line is-placeholder" aria-hidden="true">Latest settled bet</p>
+  </div>
+))
+const SavedList = yourBets((m) => m.SavedList, ({ shown }) => (
+  <ul aria-label="Latest saved accumulators">
+    {shown.map((s) => (
+      <li key={s.id}>
+        <span><strong>{s.name}</strong> <span className="muted">{s.legs.length} selections <span className="is-placeholder" aria-hidden="true">· odds 10.00</span></span></span>
+        <span className="dash-saved-end is-placeholder" aria-hidden="true"><ResultBadge status="pending" /><button type="button" className="btn btn--ghost" tabIndex={-1}>Open</button></span>
+      </li>
+    ))}
+  </ul>
+))
 
 /**
  * The user's tracked bets. Renders nothing outside a slip provider.
@@ -153,6 +133,7 @@ function YourBetsBody({ slate, go }) {
  */
 export function YourBetsPanel({ slate, go }) {
   const slip = useSlipContext()
+  const away = useAccountAway(slip)
   if (!slip) return null
   return (
     <Panel
@@ -161,7 +142,13 @@ export function YourBetsPanel({ slate, go }) {
       id="dash-bets"
       actions={<button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>Open tracker <ArrowUpRight {...ICON} size={14} /></button>}
     >
-      <YourBetsBody slate={slate} go={go} />
+      {slip.saved.some((s) => s.placedAt) ? <TrackedBets slate={slate} /> : away
+        ? <EmptyState title="No tracked bets to show">Bets kept in an account are not shown until it can be reached.</EmptyState>
+        : (
+          <EmptyState title="No tracked bets" action={<button type="button" className="btn" onClick={() => go('/builder')}>Open the builder</button>}>
+            Save an accumulator and mark it as placed to follow its result, profit and ROI here.
+          </EmptyState>
+        )}
       <SavedAccumulators slip={slip} slate={slate} go={go} />
     </Panel>
   )
@@ -176,34 +163,16 @@ export const DASH_SAVED = 3
  */
 /** @param {{ slip: import('../hooks/useSlip.js').SlipState, slate: ViewSlate, go: Go }} props */
 function SavedAccumulators({ slip, slate, go }) {
-  const fmtOdds = useFmtOdds()
   const auth = useAuth()
   const [signIn, setSignIn] = useState(false)
   const open = (slip.saved || []).filter((s) => !s.placedAt)
   const shown = open.slice(0, DASH_SAVED)
-  const slates = useSlates(shown.flatMap((s) => (s.legs || []).map((l) => l.date)), slate)
   const prompt = auth?.available && !auth.user
   if (!open.length && !prompt) return null
   return (
     <div className="dash-saved">
       <h3 className="dash-sub">Saved accumulators <span className="muted num">({open.length})</span></h3>
-      {shown.length > 0 && (
-        <ul aria-label="Latest saved accumulators">
-          {shown.map((s) => {
-            const sum = slipSummary(s)
-            const { status } = gradeSlip(s, slates)
-            return (
-              <li key={s.id}>
-                <span><strong>{s.name}</strong> <span className="muted">{sum.legs} selections · {sum.combinedOdds != null ? `odds ${fmtOdds(sum.combinedOdds)}` : 'not every selection has a price'}</span></span>
-                <span className="dash-saved-end">
-                  <ResultBadge status={status} />
-                  <button type="button" className="btn btn--ghost" aria-label={`Open ${s.name} in the builder`} onClick={() => { slip.open(s.id); go('/builder') }}>Open</button>
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {shown.length > 0 && <SavedList shown={shown} slip={slip} slate={slate} go={go} />}
       {prompt && (
         <p className="dash-line">
           <span className="muted">{open.length ? 'Saved in this browser only. ' : 'Nothing saved yet. '}Sign in to keep accumulators in your account, on any device.</span>{' '}

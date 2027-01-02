@@ -27,7 +27,7 @@ const FLOOR = [
   'server/idempotency.mjs', 'shared/value.mjs', 'server/bot-guard.mjs', 'server/client-errors.mjs', 'shared/self-exclusion.mjs',
   'shared/identity.mjs', 'shared/models/fduk-names.mjs', 'shared/metrics.mjs', 'shared/calibration.mjs',
   'shared/forecasts.mjs', 'shared/aggregate.mjs', 'shared/legPack.mjs', 'shared/predictions.mjs',
-  'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/selections.mjs', 'shared/wilson.mjs', 'shared/calls.mjs', 'shared/compare.mjs',
+  'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/slip-fields.mjs', 'src/components/YourBets.jsx', 'shared/selections.mjs', 'shared/wilson.mjs', 'shared/calls.mjs', 'shared/compare.mjs',
   'shared/mixed.mjs', 'scripts/demo.mjs', 'scripts/lib/demo-data.mjs',
   'server/problem.mjs', 'server/security-headers.mjs', 'server/mfa.mjs', 'server/rate-store.mjs',
   'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs', 'server/calls.mjs', 'scripts/lib/account-calls.mjs',
