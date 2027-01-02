@@ -9,7 +9,7 @@
 import { footballModelForecast } from './models/football-model.mjs'
 import { getHtml, pool } from './http.mjs'
 import { logger } from '../../shared/logger.mjs'
-import { normName as norm, questionTip } from '../../shared/predictions.mjs'
+import { normName as norm, plainTotal, questionTip } from '../../shared/predictions.mjs'
 import { demargin } from '../../shared/odds.mjs'
 import { ratingMethod } from '../../shared/ratings/index.mjs'
 import { zonedToUtc, localDate, addDays, slateZone } from '../../shared/dates.mjs'
@@ -264,6 +264,19 @@ export const exactDecimal = (/** @type {number} */ a) => (a < 0 ? 1 + 100 / Math
 /** American odds as a displayed decimal price (2 dp). */
 export const americanToDecimal = (/** @type {number} */ a) => round2(exactDecimal(a))
 
+const PRICE_ASIDE = /^(?:(?:odds?|price|priced|of|at|@)\s*:?\s*)*(?:@?\s*(?:[+-]\d{3,}|\d+\.\d+|\d+\/\d+))?(?:\s+(?:odds|(?:at|on|via) \w+))?$/i
+const COMMENT_ASIDE = /\b(?:has|have|had|is|are|was|were)\b/i
+/**
+ * A pick without what an article adds in brackets: a price, or a sentence on why. Anything else in brackets may be a
+ * condition ("Arsenal to win (on penalties)"), so it stays, and the grader refuses it (iteration 215). Before, all of
+ * it was dropped, with whatever followed.
+ * @param {string} pick
+ */
+const withoutAsides = (pick) => pick.replace(/\s*\(([^()]*)(?:\)|$)/g, (all, /** @type {string} */ aside) => {
+  const text = aside.trim()
+  return PRICE_ASIDE.test(text) || (COMMENT_ASIDE.test(text) && text.split(/\s+/).length > 4) ? '' : all
+}).trim()
+
 /**
  * Stated tips in a Sportskeeda article, at most three. Two formats: "Tip 1: Match Result -
  * Arsenal to win" (older) and "Tip 1 - Result: Barcelona to win" / "Tip 2 - Goals -
@@ -291,17 +304,21 @@ export function extractTipLines(html) {
         ;[market, pick] = [t.slice(0, di), t.slice(di + 3)]
       }
       market = market.trim()
-      pick = pick.split(' (')[0].split('. ')[0].trim().replace(/\.$/, '')
+      // A full stop ends the pick, but not the one in "St. Pauli" (iteration 215).
+      pick = withoutAsides(pick).split(/(?<!\bSt)\.\s/)[0].trim().replace(/\.$/, '')
       if (!market || !pick || market.length > 45) return null
       // "Goals - Over/Under 2.5" / "Over 2.5 goals" → Total Goals / Over 2.5
-      const ou = /^(over|under)\s*(\d+(?:\.\d)?)\b/i.exec(pick)
       // Only a market that is just goals or over/under: "First half goals" and "Arsenal goals"
       // keep their own words, so grading can tell they are not the match total (iteration 86).
       const generic = !market.replace(/\b(?:total|goals?|over\/under|over|under|match)\b|[-–:/]|\d+(?:\.\d+)?/gi, ' ').trim()
-      if (ou && generic && /goals|over\/under/i.test(market)) [market, pick] = ['Total Goals', `${ou[1][0].toUpperCase()}${ou[1].slice(1).toLowerCase()} ${ou[2]}`]
+      if (/^(?:over|under)\b/i.test(pick) && generic && /goals|over\/under/i.test(market)) {
+        // A pick that says more keeps its words: shown as the source wrote it, and void (iteration 215).
+        const total = plainTotal(pick)
+        ;[market, pick] = ['Total Goals', total ? `${total.side} ${total.line}` : pick]
+      }
       // "Over 2.5 goals: Yes" / "Both sides to score: Yes" → Total Goals Over 2.5 / BTTS Yes (2026-12-13)
       ;({ market, pick } = questionTip({ market, pick }))
-      return /** @type {ScrapedTip} */ ({ market, pick: pick.slice(0, 60), odds: null, oddsKind: null, confidence: null })
+      return /** @type {ScrapedTip} */ ({ market, pick: pick.length > 60 ? `${pick.slice(0, 59)}…` : pick, odds: null, oddsKind: null, confidence: null })
     })
     .filter((t) => t != null)
     .slice(0, 3)

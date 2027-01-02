@@ -26,6 +26,10 @@ A wrong grade goes into the public track record and is never revisited, so the r
    "draw") and a plain "to win" is left (`pickedSide`, iteration 200), so an unknown condition is void.
    Words added to a team's name must be club words (`DROP` and `GENERIC` in `shared/identity.mjs`); only "... to win" in full may carry a longer name
    (iteration 204). Never rely on a list of refused conditions: try the change on conditions written as titles, too. Before changing `unsettleable`, compare old and new grades on the picks the live site serves.
+   Since iteration 215 every market the score settles is read that way, its name as well as its pick (`PLAIN_RESULT`,
+   `PLAIN_TOTALS`, `PLAIN_BTTS`, `plainTotal`, `scoreNamed`): a new market or wording needs its own plain form, and is void until
+   it has one. A scraper must not cut words off a pick (`withoutAsides` in `providers.mjs`): the grader cannot refuse what it never sees.
+   A fault found in one market is looked for in all of them, and in the reader, before it is called fixed.
    A match marked `postponed` is never graded, except by the owner's manual score (iteration 200).
 4. **Know what each source's score means.** Extra time and penalties must not leak into a
    90-minute market; if a source cannot say, refuse its score for that market.

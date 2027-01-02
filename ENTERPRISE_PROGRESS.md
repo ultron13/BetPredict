@@ -1560,6 +1560,19 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Every graded market refuses a condition it does not know (iteration 215, 2027-01-02; release audit F1).** Iteration
+  200 turned the rule round for result picks only. Elsewhere a list of known conditions was still used, so a pick was graded on
+  its plain part: "Both teams to score twice: Yes" at 2-1 won, "Correct Score 2-1 after extra time" won, and by the market's name
+  "Penalty shootout winner: Arsenal" and "LeBron James points: Over 2.5" (on the match total). The article reader also cut
+  conditions off before the grader saw them: all text in brackets ("Arsenal to win (on penalties)"), all after a goals line, and
+  a second decimal ("Over 2.25" became "Over 2"). No stored pick is known to have been graded wrongly by this.
+  - `shared/predictions.mjs`: result, totals, both-teams-to-score and correct-score markets count only when every word of the
+    market and the pick is known to add nothing. "2-1 to Chelsea" is read as Chelsea's 2; "1-2 Chelsea", which does not say
+    whose goals come first, is void. "Saka not to score for Arsenal" is void; it was graded as its opposite.
+  - `scripts/lib/providers.mjs`: only a price or a sentence of comment in brackets is dropped; a total that says more keeps the
+    source's words; "St. Pauli to win" no longer stops at "St". A pick over 60 characters ends in "…", so a cut one is never plain.
+  - Measured: all 3,316 distinct picks in the repository's stored days, at 11 scores with both graders (72,952 grades): none changed.
+  - Tests: `tests/shared/plain-markets.test.mjs`. "How we grade" says it in plain words.
 - [x] **Main script trimmed: 115.0 to 111.4 kB gzipped (iteration 213, 2027-01-02).** 7.1 kB of its 118.5 kB budget is free.
   - The odds and grading of a visitor's own bets (`shared/slip.mjs`, `src/components/YourBets.jsx`) load apart (5.0 kB): as the app
     starts when this browser holds any bets. For others the grading comes once the page is drawn, with what "Open in builder" gets ready. What every page needs of a slip, its checks and

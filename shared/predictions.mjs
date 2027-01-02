@@ -69,13 +69,73 @@ const BTTS_MARKET = /both (?:teams|sides)|\bbtts\b/i
 const EXTRA_CONDITION = /\b(?:over|under) \d+\.\d|\b(?:goals?|points|btts|both (?:teams|sides)|to nil|clean sheet|handicap|margin|scores?|qualify|advance|progress|go through|no bet|dnb)\b/i
 const NOT_A_WIN = /\bnot (?:to )?(?:win|lose|be beaten|draw)\b|\b(?:won't|will not|to lose|unbeaten)\b|\bby (?:at least |exactly |more than |over )?(?:\d|one|two|three|four)|(?:^|[\s(])[+-]\d/i
 
-/** Whether a tip asks for more than its market's plain answer. @param {string} market @param {string} pick */
-function isCombined(market, pick) {
+// Iteration 215 (release audit 2027-01-02, F1): the markets below are read the way result picks are since iteration 200.
+// A market and a pick count only when every word of them is known to add nothing, so an unknown condition is void:
+// "Both teams to score twice", "Over 2.5 goals with Saka scoring", "Penalty shootout winner", "LeBron James points".
+const PLAIN_RESULT = /^(?:(?:match|game|fight|bout|full[- ]time|ft|final|home|away|draw|1x2|3[- ]way|2[- ]way|three[- ]way|two[- ]way|moneyline|money line|ml|result|results|winner|outcome|odds|betting|prediction|tip|to win|the|or)(?:[\s/():,-]+|$))+$/i
+const PLAIN_TOTALS = /^(?:(?:totals?|goals?|points?|runs?|over|under|ou|match|game|full[- ]time|ft|asian|alternative|number|of|and|in|the|line|scored|\d+(?:\.\d+)?)(?:[\s/():,-]+|$))+$/i
+const PLAIN_TOTAL_PICK = /^(over|under)\s*(\d+(?:\.\d+)?)(?:\s+(?:total|goals?|points?|runs?|scored|in total|in the (?:match|game)))*(?:\s*\((?:incl?\.?|including) (?:overtime|ot)\))?$/i
+const SCORING_TIME = '(?:\\s+in (?:regular|normal|ordinary|full) time)?'
+const PLAIN_BTTS = new RegExp(`^(?:both (?:teams|sides) (?:to )?score|btts|gg/ng)${SCORING_TIME}(?: ?[-–:(]? ?yes ?/ ?no\\)?)?$`, 'i')
+const PLAIN_YES_NO = new RegExp(`^(?:yes|no)(?:[\\s,:–-]+both (?:teams|sides) (?:to )?score)?${SCORING_TIME}$`, 'i')
+const CORRECT_SCORE = /correct score/i
+
+/** Text without the spaces and full stop around it. @param {unknown} s */
+const trimmed = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().replace(/[.!?]$/, '').trim()
+/** A market's name; the final score of a sport with overtime includes it, so that note adds nothing. @param {unknown} s */
+const marketText = (s) => trimmed(s).replace(/\s*\((?:incl?\.?|including) (?:overtime|ot)\)$/i, '')
+
+/**
+ * A total that says a line and nothing more ("Over 2.5", "under 3 goals"), or null.
+ * @param {unknown} pick @returns {{ side: 'Over' | 'Under', line: string } | null}
+ */
+export function plainTotal(pick) {
+  const m = PLAIN_TOTAL_PICK.exec(trimmed(pick))
+  return m ? { side: /^over$/i.test(m[1]) ? 'Over' : 'Under', line: m[2] } : null
+}
+
+/**
+ * The score a pick names, home goals first, or null when it says anything else: "2-1", "Chelsea 2-1" and "2-1 to
+ * Chelsea" (that side's goals first), "Arsenal 2-1 Chelsea", "Draw 1-1".
+ * @param {unknown} pick @param {string | null | undefined} home @param {string | null | undefined} away
+ * @returns {[number, number] | null}
+ */
+function scoreNamed(pick, home, away) {
+  const m = /^(.*?)\s*\b(\d{1,3})\s*[-:–]\s*(\d{1,3})\b\s*(.*)$/.exec(trimmed(pick))
+  if (!m) return null
+  const before = m[1].replace(/[\s:,-]+$/, '')
+  const after = m[4]
+  const x = Number(m[2])
+  const y = Number(m[3])
+  if (!before && !after) return [x, y]
+  if (/^(?:a )?draw$/i.test(`${before}${after}`)) return x === y ? [x, y] : null
+  const wins = /\s+(?:to win|wins?)$/i
+  const first = before ? pickedSide(before.replace(wins, ''), home, away) : pickedSide(after.replace(/^(?:to|for)\s+/i, '').replace(wins, ''), home, away)
+  if (!first) return null
+  if (before && after) {
+    const second = pickedSide(after, home, away)
+    if (!second || second === first) return null
+  // "1-2 Chelsea": whose goals come first is not said.
+  } else if (after && !/^(?:to|for)\s/i.test(after)) return null
+  // "Chelsea to win 1-2" may mean either order.
+  if ((wins.test(before) || wins.test(after)) && x <= y) return null
+  return first === 'home' ? [x, y] : [y, x]
+}
+
+/**
+ * Whether a tip asks for more than its market's plain answer.
+ * @param {Tip} tip @param {string | null | undefined} home @param {string | null | undefined} away
+ */
+function isCombined(tip, home, away) {
+  const q = questionTip(tip, home, away)
+  const market = marketText(q.market)
+  const pick = trimmed(q.pick)
   const text = `${market} | ${pick}`
-  const kind = canonicalMarket(market)
-  if (isResultMarket(kind) || kind === 'Double Chance') return EXTRA_CONDITION.test(text) || NOT_A_WIN.test(pick)
-  if (BTTS_MARKET.test(market)) return /\b(?:over|under|win|winner|result|draw|to nil)\b|\d/i.test(text)
-  if (TOTALS_MARKET.test(kind)) return /\b(?:btts|both (?:teams|sides)|win|winner|result|draw|to nil|clean sheet)\b/i.test(text) || (/\bover\b/i.test(pick) && /\bunder\b/i.test(pick))
+  if (isResultMarket(market)) return !PLAIN_RESULT.test(market) || EXTRA_CONDITION.test(text) || NOT_A_WIN.test(pick)
+  if (canonicalMarket(market) === 'Double Chance') return EXTRA_CONDITION.test(text) || NOT_A_WIN.test(pick)
+  if (CORRECT_SCORE.test(market)) return !/^correct score(?: (?:prediction|tip))?$/i.test(market) || !scoreNamed(pick, home, away)
+  if (BTTS_MARKET.test(market)) return !PLAIN_BTTS.test(market) || !PLAIN_YES_NO.test(pick)
+  if (TOTALS_MARKET.test(market) && !FIRST_GOAL.test(market.toLowerCase())) return !PLAIN_TOTALS.test(market) || !plainTotal(pick)
   return false
 }
 
@@ -96,7 +156,6 @@ export function unsettleable(tip, home, away) {
   const text = `${market.replace(/\([^)]*\)/g, ' ')} ${pick}`
   if (PART_OF_GAME.test(text)) return 'part'
   if (OTHER_COUNT.test(text)) return 'count'
-  if (isCombined(market.replace(/\([^)]*\)/g, ' '), pick)) return 'combined'
   if (TOTALS_MARKET.test(market) && !/^\s*(?:over|under)\b/i.test(pick) || /team (?:goals|total)/i.test(market)) {
     // A total that names a team: in the market ("Arsenal total goals") or before the line in the
     // pick ("Arsenal Over 1.5"). "Total Goals: Over 2.5" names none.
@@ -111,7 +170,7 @@ export function unsettleable(tip, home, away) {
     const after = /^\s*(?:over|under)\s+\d+(?:\.\d+)?\W+(.+)$/i.exec(pick)?.[1].replace(/\b(?:total|goals?|points?|runs?)\b/gi, ' ').trim()
     if (after && sameTeam(after, home) !== sameTeam(after, away)) return 'team'
   }
-  return null
+  return isCombined(tip, home, away) ? 'combined' : null
 }
 
 /**
@@ -122,7 +181,7 @@ export function unsettleable(tip, home, away) {
  * @returns {Outcome | null}
  */
 export function pickOutcome(tip, home, away) {
-  if (!tip || !isResultMarket(tip.market)) return null
+  if (!tip || !isResultMarket(tip.market) || !PLAIN_RESULT.test(marketText(tip.market))) return null
   if (PLAIN_DRAW.test(String(tip.pick ?? '').trim().replace(/[.!]$/, ''))) return 'draw'
   return pickedSide(tip.pick, home, away)
 }
@@ -454,6 +513,8 @@ export function settleTip(input, hg, ag, home, away) {
   // scored or assisted for it; otherwise who scored is not known.
   const player = /^.+? to (?:score|assist|score or assist) for (.+)$/i.exec(String(tip.market || '').trim())
   if (player) {
+    // "Saka not to score for Arsenal: Yes" asks the opposite (iteration 215).
+    if (/\b(?:not|never|nor|fails?)\b/i.test(player[0])) return 'void'
     const yes = /^yes$/i.test(String(tip.pick).trim())
     const no = /^no$/i.test(String(tip.pick).trim())
     const side = pickedSide(player[1], home, away)
@@ -495,12 +556,9 @@ export function settleTip(input, hg, ag, home, away) {
     return o === actual ? 'won' : 'lost'
   }
   if (/correct score/.test(m)) {
-    const mm = /^(\D*)(\d+)\s*[-:–]\s*(\d+)\D*$/.exec(p)
-    if (!mm) return 'void' // none, or more than one score
-    // "Chelsea 2-1" for the away side gives its goals first (iteration 170).
-    const away2 = pickedSide(mm[1].replace(/\bto win\b/, ''), home, away) === 'away'
-    const [x, y] = away2 ? [mm[3], mm[2]] : [mm[2], mm[3]]
-    return +x === hg && +y === ag ? 'won' : 'lost'
+    const score = scoreNamed(tip.pick, home, away)
+    if (!score) return 'void'
+    return score[0] === hg && score[1] === ag ? 'won' : 'lost'
   }
   if (/both teams/.test(m)) {
     const yes = hg > 0 && ag > 0
